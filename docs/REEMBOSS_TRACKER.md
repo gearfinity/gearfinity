@@ -2,7 +2,15 @@
 
 The file renames are done ([MIGRATION_CHECKLIST.md](../MIGRATION_CHECKLIST.md));
 this tracks bringing the **embossed geometry** onto the new IDs. Pins, sleeve
-bearings, and the pin tool aren't embossed, so they're not listed. **37 parts to go.**
+bearings, and the pin tool aren't embossed, so they're not listed.
+
+**Status (checked against the files on the SolidWorks machine, 27 Nov 2026):** every part below is
+re-embossed (Issue #5 is fully checked). The batch export ran on 7 Jul and covered all but four parts,
+whose STL/STEP are missing or older than the part: **HP2** (edited after the batch), **PGC5M** and
+**PGC5O** (STL from 2023/2024, no STEP), and **PGC5MT** (edited 22 Jul). **PGC5OT** is exported but not
+yet committed. Re-export those four, then run `python scripts/check_exports.py`; it lists any part whose
+exports are missing or older than its `.SLDPRT` and should report none. The checkboxes below are the
+original list and are not maintained here; use Issue #5.
 
 ## How to check off
 
