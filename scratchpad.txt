@@ -1,0 +1,8 @@
+Okay, before we go any further, I would like your advice on something. There are some tolerance challenges that I have been dealing wit since the beginning with some of the Gearfinity parts. I'll do my best to explain here.
+
+- I'm trying to set the part dimensions in such a way that they "scale" properly. 
+- I want to keep the "pin holes" on parts like the gear covers such that they are spaced apart in incremennts of 5mm
+- I also want to make sure the designs support tolerance variances from 3d printing
+- I'm also trying to use clean integers for "core" part sizes (such as gear cores/ planetary stages, etc)
+- Some examples: 
+    - planetary stage width: model - 
