@@ -12,6 +12,9 @@ export interface Inst {
   id: number;
   stem: string;
   src: string;
+  /** GLB url from the scene file, and the one currently shown (part swaps) */
+  url0: string;
+  url: string;
   kin: Kin;
   obj: THREE.Object3D;
   base: THREE.Matrix4;
@@ -117,6 +120,8 @@ export class SceneEngine {
         id: this.nextId++,
         stem: p.src.replace(/\.SLDPRT$/i, ""),
         src: p.src,
+        url0: p.url,
+        url: p.url,
         kin: p.kin ?? { role: "static", stage: 0 },
         obj,
         base,
@@ -213,6 +218,62 @@ export class SceneEngine {
         m.needsUpdate = true;
       }
     });
+  }
+
+  /**
+   * Show alternative parts in place of recommended ones, e.g. { CH2: "CH1" }.
+   * The alternative's GLB is the same file name with the part ID swapped
+   * (parts/CH2_crank_handle.glb -> parts/CH1_crank_handle.glb) and shares
+   * the part frame, so it keeps the instance's placement and motion. Parts
+   * with no published GLB stay as they are. Resolves true if anything changed.
+   */
+  private swapGen = 0;
+  async swapParts(map: Record<string, string>): Promise<boolean> {
+    const gen = ++this.swapGen;
+    const insts = [...this.insts];
+    const targets = insts.map((inst) => {
+      const slash = inst.url0.lastIndexOf("/") + 1;
+      const file = inst.url0.slice(slash);
+      const id = file.split("_")[0];
+      const to = map[id];
+      return to ? inst.url0.slice(0, slash) + to + file.slice(id.length) : inst.url0;
+    });
+    const loaded = await Promise.all(
+      targets.map(async (url, i) => {
+        if (url === insts[i].url) return null;
+        try {
+          return await loadGltf(url.startsWith("/") ? url : `/${url}`);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    if (gen !== this.swapGen) return false; // a newer swap superseded this one
+    let changed = false;
+    insts.forEach((inst, i) => {
+      const gltf = loaded[i];
+      if (!gltf || !this.insts.includes(inst)) return;
+      const old = inst.obj;
+      const obj = cloneWithMaterials(gltf.scene);
+      obj.position.copy(old.position);
+      obj.quaternion.copy(old.quaternion);
+      obj.scale.copy(old.scale);
+      obj.matrix.copy(old.matrix);
+      obj.matrixAutoUpdate = old.matrixAutoUpdate;
+      obj.traverse((ch) => {
+        ch.userData.inst = inst;
+      });
+      this.root.remove(old);
+      this.root.add(obj);
+      inst.obj = obj;
+      inst.url = targets[i];
+      const file = targets[i].slice(targets[i].lastIndexOf("/") + 1);
+      inst.stem = file.replace(/\.glb$/i, "");
+      inst.src = `${inst.stem}.SLDPRT`;
+      this.applyVis(inst);
+      changed = true;
+    });
+    return changed;
   }
 
   bounds(): THREE.Box3 {

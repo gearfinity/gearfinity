@@ -64,9 +64,9 @@
         "pin_tool":           { "recommended": "PT", "role": "assembly tool" }
       },
       "variants": {
-        "1-stage": { "stages": ["middle"], "cover": "GC1" },
+        "1-stage": { "stages": ["middle"], "cover": "GC1", "slot_overrides": { "handle_plate": "HP1" } },
         "2-stage": { "stages": ["middle", "middle"], "cover": "GC2" },
-        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3" }
+        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "slot_overrides": { "handle_plate": "HP3" } }
       }
     },
 
@@ -91,9 +91,9 @@
         "pin_tool":           { "recommended": "PT", "role": "assembly tool" }
       },
       "variants": {
-        "1-stage": { "stages": ["middle"], "cover": "GC1" },
+        "1-stage": { "stages": ["middle"], "cover": "GC1", "slot_overrides": { "handle_plate": "HP1" } },
         "2-stage": { "stages": ["middle", "middle"], "cover": "GC2" },
-        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3" }
+        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "slot_overrides": { "handle_plate": "HP3" } }
       }
     }
   }

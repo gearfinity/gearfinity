@@ -25,7 +25,9 @@ const SceneViewer = dynamic(() => import("@/components/viewer/SceneViewer"), {
 });
 
 interface Selection {
-  kind: "inst" | "group";
+  // inst/group: scene rows; pid: a PARTS row (stem = part ID);
+  // stage: a STAGES row (instId = stage index) -> that stage's core
+  kind: "inst" | "group" | "pid" | "stage";
   stem: string;
   instId?: number;
 }
@@ -63,6 +65,7 @@ export default function ConfiguratorShell({
   const [details, setDetails] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [, bump] = useState(0); // re-render after imperative vis changes
+  const [engineGen, setEngineGen] = useState(0); // bumps when a scene is built
   const [copied, setCopied] = useState(false);
   const userPicked = useRef(false);
   const rowRefs = useRef(new Map<string, HTMLElement | null>());
@@ -173,8 +176,7 @@ export default function ConfiguratorShell({
     };
   }, [moduleId, variant]);
 
-  const onReady = useCallback((engine: SceneEngine, insts: Inst[]) => {
-    engineRef.current = engine;
+  const regroup = useCallback((insts: Inst[]) => {
     const g = new Map<string, Inst[]>();
     for (const inst of insts) {
       const arr = g.get(inst.stem) ?? [];
@@ -183,6 +185,15 @@ export default function ConfiguratorShell({
     }
     setGroups(g);
   }, []);
+
+  const onReady = useCallback(
+    (engine: SceneEngine, insts: Inst[]) => {
+      engineRef.current = engine;
+      regroup(insts);
+      setEngineGen((n) => n + 1);
+    },
+    [regroup],
+  );
 
   const clearHighlight = useCallback(() => {
     const e = engineRef.current;
@@ -197,6 +208,25 @@ export default function ConfiguratorShell({
       setSelection(sel);
       if (!sel || !e) {
         setDetails("");
+        return;
+      }
+      if (sel.kind === "pid" || sel.kind === "stage") {
+        const hits =
+          sel.kind === "pid"
+            ? e.insts.filter((i) => i.stem.split("_")[0] === sel.stem)
+            : e.insts.filter(
+                (i) =>
+                  i.kin.stage === sel.instId &&
+                  ["ring", "sun", "planet"].includes(i.kin.role),
+              );
+        e.setHighlight(hits, true);
+        const label =
+          sel.kind === "pid" ? sel.stem : `stage ${(sel.instId ?? 0) + 1} core`;
+        setDetails(
+          hits.length
+            ? `${label}: ${hits.length} in the model`
+            : `${label} is not shown in the 3D model`,
+        );
         return;
       }
       const insts = groups.get(sel.stem) ?? [];
@@ -276,6 +306,36 @@ export default function ConfiguratorShell({
     return [...new Set(pids)];
   }, [v, fits, rows, swaps]);
 
+  // show swapped parts (e.g. CH2 -> CH1) in the 3D model
+  const swapMap = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const { name, slot } of rows) {
+      const to = swaps[name];
+      if (to && to !== slot.recommended) m[slot.recommended] = to;
+    }
+    return m;
+  }, [rows, swaps]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e || !engineGen) return;
+    let alive = true;
+    e.swapParts(swapMap).then((changed) => {
+      if (!alive || !changed) return;
+      setSelection(null);
+      setDetails("");
+      e.setHighlight(e.insts, false);
+      regroup(e.insts);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [swapMap, engineGen, regroup]);
+
+  const pickRow = (sel: Selection) =>
+    isSel(sel) ? select(null) : select(sel);
+  const selRowCls = (sel: Selection) =>
+    isSel(sel) ? "bg-blue-950 outline outline-1 outline-blue-700" : "";
+
   const isSel = (sel: Selection) =>
     selection &&
     selection.kind === sel.kind &&
@@ -330,12 +390,18 @@ export default function ConfiguratorShell({
 
         <h2 className="section-h">Stages</h2>
         {v.stages.map((style, i) => (
-          <div key={i} className="row">
+          <div
+            key={i}
+            className={`row cursor-pointer rounded px-1 hover:bg-zinc-900 ${selRowCls({ kind: "stage", stem: "stage", instId: i })}`}
+            title="highlight this stage's core in the 3D model"
+            onClick={() => pickRow({ kind: "stage", stem: "stage", instId: i })}
+          >
             <span className="flex-1 text-zinc-400">
               stage {i + 1} · {style}
             </span>
             <select
               className="input"
+              onClick={(e) => e.stopPropagation()}
               value={fits[i]}
               onChange={(e) =>
                 setFits((f) => f.map((x, j) => (j === i ? e.target.value : x)))
@@ -352,14 +418,22 @@ export default function ConfiguratorShell({
         ))}
 
         <h2 className="section-h">Parts</h2>
-        {rows.map(({ name, slot, qty }) => (
-          <div key={name} className="row">
+        {rows.map(({ name, slot, qty }) => {
+          const pid = swaps[name] ?? slot.recommended;
+          return (
+          <div
+            key={name}
+            className={`row cursor-pointer rounded px-1 hover:bg-zinc-900 ${selRowCls({ kind: "pid", stem: pid })}`}
+            title="highlight in the 3D model"
+            onClick={() => pickRow({ kind: "pid", stem: pid })}
+          >
             <span className="flex-1 text-xs text-zinc-400">
               {name.replace(/_/g, " ")}
             </span>
             {slot.alternatives?.length ? (
               <select
                 className="input"
+                onClick={(e) => e.stopPropagation()}
                 value={swaps[name] ?? slot.recommended}
                 onChange={(e) =>
                   setSwaps((s) => ({ ...s, [name]: e.target.value }))
@@ -374,7 +448,8 @@ export default function ConfiguratorShell({
             )}
             <span className="w-8 text-right text-xs text-zinc-500">×{qty}</span>
           </div>
-        ))}
+          );
+        })}
 
         <details className="mt-3">
           <summary className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-200">

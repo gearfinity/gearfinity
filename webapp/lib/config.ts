@@ -14,6 +14,7 @@ export interface Slot {
 
 export interface Variant {
   stages: string[];
+  slot_overrides?: Record<string, string>;
   cover: string | null;
 }
 
@@ -74,7 +75,9 @@ export function slotRows(moduleId: string, variantName: string) {
     rows.push({ name, slot, qty: v.stages.length * per });
   }
   if (v.cover) rows.push({ name: "gearbox cover", slot: { recommended: v.cover }, qty: 1 });
-  for (const [name, slot] of Object.entries(mod.shared_slots ?? {})) {
+  const overrides = v.slot_overrides ?? {}; // per-variant part, e.g. handle_plate HP1/HP3
+  for (const [name, base] of Object.entries(mod.shared_slots ?? {})) {
+    const slot = overrides[name] ? { ...base, recommended: overrides[name] } : base;
     rows.push({ name, slot, qty: slot.qty ?? 1 });
   }
   return rows;

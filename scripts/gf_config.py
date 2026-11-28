@@ -46,8 +46,9 @@ def build_variant(cfg, module, variant):
             add(pid, slot.get("qty", 1), role)
     if variant.get("cover"):
         add(variant["cover"], 1, "gearbox cover")
+    overrides = variant.get("slot_overrides", {})  # per-variant part, e.g. handle_plate HP1/HP3
     for sname, slot in module.get("shared_slots", {}).items():
-        add(slot["recommended"], slot.get("qty", 1), slot.get("role", sname.replace("_", " ")))
+        add(overrides.get(sname, slot["recommended"]), slot.get("qty", 1), slot.get("role", sname.replace("_", " ")))
     return agg
 
 
