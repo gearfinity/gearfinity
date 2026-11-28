@@ -542,6 +542,12 @@ export default function ConfiguratorShell({
           </div>
         )}
 
+        {scene && (scene as { _derived?: unknown })._derived ? (
+          <div className="absolute right-3 top-3 max-w-[60%] rounded bg-zinc-950/80 px-2 py-1 text-right text-xs text-zinc-500">
+            Approximate view, built from the 2-stage model
+          </div>
+        ) : null}
+
         {scene && (
           <div className="absolute bottom-3 left-1/2 flex max-w-[96%] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/90 px-3 py-1.5 text-xs backdrop-blur sm:bottom-4 sm:gap-3 sm:px-4 sm:py-2">
             <button className="btn" onClick={() => setPlaying((p) => !p)}>
