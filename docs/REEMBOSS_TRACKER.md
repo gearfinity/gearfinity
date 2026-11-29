@@ -59,9 +59,11 @@ static reference.)
 - [ ] **PSC** — emboss `PSC` (was `PSC-1`) · `PSC_planetary_stage_cover`
 - [ ] **RB-2** — emboss `RB-2` (was `RB-1`) · `RB-2_roller_bearing`
 
-## Tight cores: engraving baked into the imported body (29 Nov 2026)
+## Tight cores: labels fixed in CAD (29 Nov 2026)
 
-- **PGC5MT** still engraves `PGC5-2S15` and **PGC5OT** engraves `PGC5O` in the SLDPRT. The old text is part of the imported core body, so editing the label sketch (PGC5MT Sketch32 / Cut-Extrude13, PGC5OT Sketch37 / Cut-Extrude20) only adds a second label on top.
-- The printable STLs were relabelled directly on 29 Nov (old engraving filled, new text cut 1 mm deep in Impact on the 45.5 mm arc, matching PGC5M; approved by Justin); the gear bodies are unchanged. They now differ from what the SLDPRT exports, so do not re-export these two STLs until the CAD is fixed.
-- To fix the CAD: remove the old engraving from the imported body (or re-import a clean core), then set the label sketch text to the new ID.
-- Rebuilding PGC5MT keeps the tight gears; it also drops two stray unscaled duplicate bodies (sun and part of a planet) left in the saved file.
+- **PGC5MT** label sketch (Sketch32 / Cut-Extrude13) now reads `PGC5MT` in Impact 3.625 mm, the same as PGC5M. It was `PGC5-2S15` in another font.
+- **PGC5OT** label sketch (Sketch37 / Cut-Extrude20) now reads `PGC5OT` in Impact 12 pt.
+- The old engraving was never baked into the imported body; the label text only changes when edited inside the sketch (by hand, or by API between EditSketch and exiting the sketch).
+- The shipped STLs are the approved relabelled meshes (same labels, same gears). Note: a fresh STL export of PGC5OT from CAD comes out flipped (label on the top face) compared with the shipped file, so check orientation before replacing it.
+- Rebuilding PGC5MT drops two stray unscaled duplicate bodies (a sun and part of a planet) that sat inside the old saved shape; the tight gears are kept.
+- Backups of the previous CAD files: C:\Users\headl\gf-swfix-backup on ULTRA.
