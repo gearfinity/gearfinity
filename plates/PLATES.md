@@ -1,35 +1,34 @@
 # Gearfinity print plates
 
-Version 1.0 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
+Version 1.1 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
 
-This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, a naming pattern, standards for new plates, and how plates connect to the inventory app.
+This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, the naming pattern, standards for new plates, and how plates connect to the inventory app.
 
 ## What I need from you
 
-1. **Print-test one updated plate.** Start with the 2-stage blue plate. The updated files are on ULTRA in `Documents\Gearfinity\etsy\_luna_v2`. Your originals are untouched. Reply "plates good", or tell me what printed wrong.
-2. **Approve the naming pattern below.** Reply "names ok", or suggest changes. Once you approve, I rename the files and move them into the gearfinity repo.
-3. **Nothing to decide on the raft gap yet.** It's 0.175 mm for now and marked untested in the settings record below. Your first print tells us whether to change it.
+1. **Print-test one updated plate.** Start with `stage-blue-2st_v2.3mf`, in this `plates` folder of the gearfinity repo (on ULTRA: `Documents\GitHub\gearfinity\plates`). Your original files in `Documents\Gearfinity\etsy` are untouched. Reply "plates good", or tell me what printed wrong.
+2. **Nothing to decide on the raft gap yet.** It's 0.175 mm for now and marked untested in the settings record below. Your first print tells us whether to change it.
 
 ## The plates
 
 Production plates. All use the Neptune 3 Pro printer profile; the print settings differ by plate (see the settings record).
 
-| Plate today | Colour | Prints (catalogue IDs) | This round |
+| Plate | Colour | Prints (catalogue IDs) | This round |
 |---|---|---|---|
-| planetary_stabe_assembly_blues_2_rafted | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | updated |
-| planetary_stabe_assembly_blues_3 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
-| planetary_stabe_assembly_grays_2 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
-| crank_assembly_blues_rafted | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | updated |
-| crank_assembly_grays_1 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
-| crank_assembly_grays_2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
-| crank_assembly_grays_3 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS | updated |
-| fan_assembly_blues | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | updated |
-| fan_assembly_grays_1 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
-| fan_assembly_grays_2 | grey | CP, GC2, HP2, FC, FF, CSS | no change needed |
-| fan_assembly_grays_3 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
-| fan_module_bracket&#43;gear_cover | grey | GC3 (the second half), HPB3 | no change needed |
-| handle_plate_bracket-1 | grey | 2× HPB2 | no change needed |
-| handle_plate_bracket-2 | grey | 2× HPB1 | no change needed |
+| stage-blue-2st_v2 | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | updated |
+| stage-blue-3st_v2 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
+| stage-grey-2st_v1 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
+| crank-blue-kit_v2 | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | updated |
+| crank-grey-1st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
+| crank-grey-2st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
+| crank-grey-3st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS | updated |
+| fan-blue-kit_v2 | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | updated |
+| fan-grey-1st_v1 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
+| fan-grey-2st_v1 | grey | CP, GC2, HP2, FC, FF, CSS | no change needed |
+| fan-grey-3st_v1 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
+| bracket-grey-hpb3-gc3_v1 | grey | GC3 (the second half), HPB3 | no change needed |
+| bracket-grey-hpb2_v1 | grey | 2× HPB2 | no change needed |
+| bracket-grey-hpb1_v1 | grey | 2× HPB1 | no change needed |
 
 Test and older files are left as they are: pin-1-1_raft_test, the roller_bearing_raft_test files, test-tolerances-1, the _testing_core_sizes plate, the davincibomb core, and the no_pins / pins_only variants.
 
@@ -98,7 +97,7 @@ I didn't change any of these. The mix looks accidental in places: fan grey 3 is 
 
 Tell me the new value and why. I update the plates, re-slice them, bump their version, and add a line here and in the changelog with the date and the print result that prompted it. That way every value in this record can be traced back to a print.
 
-## Naming pattern (proposed)
+## Naming pattern
 
 `<module>-<colour>-<set>_v<version>.3mf`
 
@@ -107,7 +106,7 @@ Tell me the new value and why. I update the plates, re-slice them, bump their ve
 - **set:** what makes this plate different from its siblings, for example `2st`, `3st`, `pins`, `hpb1`
 - **version:** goes up by one every time the plate changes
 
-| Today | Proposed |
+| Old name | Name |
 |---|---|
 | planetary_stabe_assembly_blues_2_rafted | stage-blue-2st_v2 |
 | planetary_stabe_assembly_blues_3 | stage-blue-3st_v2 |
@@ -119,7 +118,7 @@ Tell me the new value and why. I update the plates, re-slice them, bump their ve
 | fan_module_bracket+gear_cover | bracket-grey-hpb3-gc3_v1 |
 | handle_plate_bracket-1 / -2 | bracket-grey-hpb2_v1 / hpb1_v1 |
 
-Inside each plate, every object is named by its catalogue ID (`PGC5MT`, `CSP`, `DS5O`) rather than the old file name, so the plate itself shows what it prints.
+Inside each plate, every object is named by its catalogue ID (`PGC5MT`, `CSP`, `DS5O`) rather than the old file name, so the plate itself shows what it prints. Merged objects and pin raft blocks are named by their contents, for example `pin raft block - 35x PS56 + 10x PL71`.
 
 ## Standards for new plates
 
@@ -140,13 +139,10 @@ Inside each plate, every object is named by its catalogue ID (`PGC5MT`, `CSP`, `
 
 ## Inventory app
 
-The plate list makes plates first-class in the inventory app:
+The app holds every plate in this folder: its parts and quantities by catalogue ID, its colour, print time and grams.
 
-- **"Printed a plate"**: one tap adds every part on that plate to stock, in the plate's colour.
-- **"What to print next"**: the app compares stock against what the modules need (including colour) and ranks the plates by how much of the shortfall each one fills. It never suggests a plate that only adds parts you already have plenty of.
-- **Plate page**: parts, colour, time, grams and version for each plate, with a link to the file.
-
-I'll build this once you've approved the naming and the plate list is in the repo.
+- **Print next** (https://gearfinity-inventory.vercel.app/print-next): compares stock with what the modules need, colour included, shows what can be built now and what each module is missing, then lists the plates to print in order, each one filling the biggest remaining gap. Pick how many of each module to build and it re-plans. It also says whether the spools hold enough filament of each colour.
+- **Start print**: each plate in the plan has a Start print button. Finishing that print job adds the plate's parts to stock in its colour and takes the grams off the spool.
 
 ## Also found
 
