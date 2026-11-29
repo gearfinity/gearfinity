@@ -10,7 +10,9 @@
   "core_style_codes": { "middle": "M", "outer": "O", "closed": "C" },
   "core_fit_codes": { "standard": "", "tight": "T" },
 
-  "colors": { "blue": "#4b60ca", "grey": "#9ea2aa" },
+  "colors": { "blue": "#5470e0", "grey": "#cfd1d6" },
+  "render_colors": { "blue": "#6b8cff" },
+  "_colors_source": "blue = Elegoo PLA Dark Blue, matched to the printed parts in the Gearfinity site video (#5470e0); render_colors.blue is the 3D material value that comes out that shade under the viewer lighting. grey = the CAD grey as it renders on screen.",
   "_part_colors_source": "Recommended print colour per part, read from the CAD export colours (GLB materials). Parts without a CAD file follow their family (pins, cores, props, crank handles).",
   "part_colors": {
     "CH1": "blue", "CH2": "blue", "CS5": "blue", "DS5IL": "blue", "DS5I": "blue", "DS5OL": "blue", "DS5O": "blue",

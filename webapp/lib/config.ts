@@ -35,6 +35,7 @@ export interface GfConfig {
   core_style_codes: Record<string, string>;
   core_fit_codes: Record<string, string>;
   colors?: Record<string, string>;
+  render_colors?: Record<string, string>;
   part_colors?: Record<string, string>;
   submodules: {
     planetary_stage: {
@@ -97,4 +98,10 @@ export function partColor(pid: string): string | undefined {
 /** CSS colour for a colour name from the config ("blue" -> "#4b60ca"). */
 export function colorHex(name: string): string {
   return config.colors?.[name] ?? name;
+}
+
+/** 3D material colour for a colour name: the viewer lighting darkens
+ *  materials, so some colours carry a lighter render value. */
+export function renderHex(name: string): string {
+  return config.render_colors?.[name] ?? colorHex(name);
 }

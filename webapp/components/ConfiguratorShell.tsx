@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   colorHex,
   config,
+  renderHex,
   corePid,
   fitsFor,
   moduleDef,
@@ -338,10 +339,14 @@ export default function ConfiguratorShell({
     for (const { name, slot } of rows) {
       if (!slot.color_split) continue;
       const roles = new Map<string, string>();
-      for (const c of slot.color_split) if (c.role) roles.set(c.role, colorHex(c.color));
+      for (const c of slot.color_split) if (c.role) roles.set(c.role, renderHex(c.color));
       byPid.set(swaps[name] ?? slot.recommended, roles);
     }
-    return (inst: Inst) => byPid.get(inst.stem.split("_")[0])?.get(inst.kin.role) ?? null;
+    return (inst: Inst) => {
+      const pid = inst.stem.split("_")[0];
+      const c = byPid.get(pid)?.get(inst.kin.role) ?? partColor(pid);
+      return c ? (c.startsWith("#") ? c : renderHex(c)) : null;
+    };
   }, [rows, swaps]);
 
   // show swapped parts (e.g. CH2 -> CH1) in the 3D model
@@ -359,7 +364,9 @@ export default function ConfiguratorShell({
     let alive = true;
     e.swapParts(swapMap).then((changed) => {
       if (!alive) return;
-      e.tintParts(tintFor);
+      // every part in its recommended filament colour: CAD blue/grey -> the
+      // configured swatches (CAD values are linear, so they render paler)
+      e.tintParts(tintFor, { "4b60ca": renderHex("blue"), "9ea2aa": renderHex("grey") });
       if (!changed) return;
       setSelection(null);
       setDetails("");

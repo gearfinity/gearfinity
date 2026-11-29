@@ -281,15 +281,21 @@ export class SceneEngine {
    * colour for an instance, or null to keep the CAD colour. Re-run after a
    * build or part swap (swapped parts load with their own CAD colour).
    */
-  tintParts(colorFor: (inst: Inst) => string | null) {
+  tintParts(colorFor: (inst: Inst) => string | null, byCad: Record<string, string> = {}) {
     for (const inst of this.insts) {
       const c = colorFor(inst);
-      if (!c) continue;
       inst.obj.traverse((ch) => {
         const mesh = ch as THREE.Mesh;
         if (!mesh.isMesh) return;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        for (const m of mats as THREE.MeshStandardMaterial[]) m.color?.set(c);
+        for (const m of mats as THREE.MeshStandardMaterial[]) {
+          if (!m.color) continue;
+          // CAD colour as exported (glTF baseColorFactor is linear), kept once
+          if (m.userData._cad === undefined)
+            m.userData._cad = m.color.getHexString(THREE.LinearSRGBColorSpace);
+          const to = c ?? byCad[m.userData._cad];
+          if (to) m.color.set(to);
+        }
       });
     }
   }
