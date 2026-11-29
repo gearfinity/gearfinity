@@ -1,0 +1,154 @@
+# Gearfinity print plates
+
+Version 1.0 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
+
+This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, a naming pattern, standards for new plates, and how plates connect to the inventory app.
+
+## What I need from you
+
+1. **Print-test one updated plate.** Start with the 2-stage blue plate. The updated files are on ULTRA in `Documents\Gearfinity\etsy\_luna_v2`. Your originals are untouched. Reply "plates good", or tell me what printed wrong.
+2. **Approve the naming pattern below.** Reply "names ok", or suggest changes. Once you approve, I rename the files and move them into the gearfinity repo.
+3. **Nothing to decide on the raft gap yet.** It's 0.175 mm for now and marked untested in the settings record below. Your first print tells us whether to change it.
+
+## The plates
+
+Production plates. All use the Neptune 3 Pro printer profile; the print settings differ by plate (see the settings record).
+
+| Plate today | Colour | Prints (catalogue IDs) | This round |
+|---|---|---|---|
+| planetary_stabe_assembly_blues_2_rafted | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | updated |
+| planetary_stabe_assembly_blues_3 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
+| planetary_stabe_assembly_grays_2 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
+| crank_assembly_blues_rafted | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | updated |
+| crank_assembly_grays_1 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
+| crank_assembly_grays_2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
+| crank_assembly_grays_3 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS | updated |
+| fan_assembly_blues | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | updated |
+| fan_assembly_grays_1 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
+| fan_assembly_grays_2 | grey | CP, GC2, HP2, FC, FF, CSS | no change needed |
+| fan_assembly_grays_3 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
+| fan_module_bracket&#43;gear_cover | grey | GC3 (the second half), HPB3 | no change needed |
+| handle_plate_bracket-1 | grey | 2× HPB2 | no change needed |
+| handle_plate_bracket-2 | grey | 2× HPB1 | no change needed |
+
+Test and older files are left as they are: pin-1-1_raft_test, the roller_bearing_raft_test files, test-tolerances-1, the _testing_core_sizes plate, the davincibomb core, and the no_pins / pins_only variants.
+
+## What changed in this round
+
+- **Cores:** both planetary blue plates now use the tight cores: PGC5MT on the 2-stage plate and PGC5OT on the 3-stage plate. Each core sits in the same spot and the same orientation as your original.
+- **Pin raft blocks:** all three rafted pin blocks (2-stage blue, crank blue, fan blue) now match the pin-1-1 raft test. The raft is 0.6 mm, the air gap from raft to pins is 0.175 mm (up from 0.15 mm), and the 0.5–1.0 mm band prints at 0.1 mm layers.
+- **Changed parts swapped for current files:** the crank spindle (CSP) on every crank and fan plate, and the output drive shafts (DS5O, DS5OL). Each one differed from the catalogue file by a fraction of a percent in volume.
+- **100% infill** added to every shaft that was missing it: the crank shafts (CS5), DS5OL and DS5I on the crank and fan blue plates. The DS5ILT on the crank blue plate was set to 5% and is now 100%.
+- **Everything else** on the plates already matched the catalogue exactly, so I left it alone. The one exception is the crank handle grips: I couldn't compare them because the catalogue grip file is broken (see the last section), so they stay as they were.
+
+Slice comparison, original vs updated:
+
+| Plate | Original | Updated |
+|---|---|---|
+| 2-stage blue (planetary_stabe_assembly_blues_2_rafted) | 11h 16m, 111.9 g | 11h 35m, 113.9 g |
+| 3-stage blue (planetary_stabe_assembly_blues_3) | 7h 22m, 54.4 g | 7h 22m, 54.5 g |
+| crank blue (crank_assembly_blues_rafted) | 9h 27m, 85.2 g | 10h 24m, 94.4 g |
+| fan blue (fan_assembly_blues) | 9h 57m, 88.7 g | 10h 31m, 95.4 g |
+| crank grey 1 | 15h 45m, 132.8 g | 15h 44m, 132.8 g |
+| crank grey 2 | 11h 57m, 128.9 g | 11h 57m, 128.8 g |
+| crank grey 3 | 14h 54m, 158.0 g | 14h 53m, 158.0 g |
+
+The crank and fan blue plates take longer because their shafts are now solid. On the 2-stage plate, the extra time comes from the thin 0.1 mm layers on the pin raft.
+
+PrusaSlicer shows an "empty layer" warning on each rafted pin block. The air gap between raft and pins causes it, and the original plates show it too. It doesn't stop the print.
+
+## Settings record
+
+Every choice the plates depend on, where it came from, and what to change if a print goes wrong. **Status** says how sure we are: *proven* means it has printed well on your printer, *carried over* means it was already on your plates and I kept it, *untested* means nobody has printed it yet.
+
+### Pin raft block
+
+| Setting | Value | Where it came from | Status | If a print goes wrong |
+|---|---|---|---|---|
+| Raft thickness | 0.6 mm (a solid box under the pins) | Every rafted pin block and the pin-1-1 test | carried over | Raft curls or breaks when you remove it: make it 0.8 mm |
+| Raft-to-pin air gap | **0.175 mm** | pin-1-1 raft test | **untested** | Pins weld to the raft: raise to 0.2–0.275 mm. Pins come loose or have rough bottoms: lower to 0.15 mm |
+| Earlier gaps | 0.15 mm on the three production plates; 0.275 mm in the July PS54/PS56 rafted-pin files | the files themselves | history | Use these as the known range when adjusting |
+| Fine layer band | 0.5–1.0 mm printed at 0.1 mm layers | pin-1-1 raft test; the fan blue plate already had it | carried over | Bottoms of pins rough: widen the band to 0.4–1.2 mm |
+| Pins on the block | modern PS54 / PS56 / PL71 shapes, unchanged | checked against the catalogue: exact match | proven | — |
+| "Empty layer" warning in PrusaSlicer | expected, caused by the air gap | the original plates show it too | carried over | Ignore it |
+
+### Shafts and cores
+
+| Setting | Value | Where it came from | Status | If a print goes wrong |
+|---|---|---|---|---|
+| Shaft infill (DS5O, DS5OL, DS5IL(T), DS5I, CS5) | 100% | parts catalogue printing notes, your request | carried over on most plates; **new** on crank blue and fan blue | A shaft cracks or twists: already at the maximum, so look at layer height or orientation. Plate takes too long: try 50% on one test plate first |
+| Gear cores | tight: PGC5MT (2-stage), PGC5OT (3-stage) | your decision 28 Nov, "tight cores by default" | **untested** on these plates | Gears bind: switch the plate back to PGC5M / PGC5O |
+| Core orientation | the same as your original plates (3-stage core small face down) | your original plates | carried over | — |
+
+### Print profiles (as they are on your plates today)
+
+All plates: Neptune 3 Pro, 0.4 mm nozzle, Generic PLA @ELEGOO at 205 °C, bed 60 °C, 0.2 mm first layer, 2 perimeters, grid infill, no supports, no brim, 1 skirt.
+
+| Plates | Profile | Layer | Infill |
+|---|---|---|---|
+| 2-stage blue, stage grey 2, crank blue | 0.28 mm SUPERDRAFT | 0.28 mm | 5% |
+| crank grey 2 and 3, fan blue, fan grey 2, both bracket-half plates | 0.28 mm SUPERDRAFT (a copy) | 0.28 mm | 5% |
+| fan grey 3 | 0.28 mm SUPERDRAFT (a copy) | 0.28 mm | 20% |
+| 3-stage blue | 0.20 mm NORMAL | 0.20 mm | 5% |
+| crank grey 1, fan grey 1, fan bracket + gear cover | 0.20 mm NORMAL | 0.20 mm | 20% |
+
+I didn't change any of these. The mix looks accidental in places: fan grey 3 is the only 0.28 mm plate at 20%, and the 1-stage grey plates use 0.20 mm while the 2- and 3-stage ones use 0.28 mm. If you remember why, I'll write the reason in here. Otherwise we can settle on one profile per kind of part.
+
+### How to change a setting
+
+Tell me the new value and why. I update the plates, re-slice them, bump their version, and add a line here and in the changelog with the date and the print result that prompted it. That way every value in this record can be traced back to a print.
+
+## Naming pattern (proposed)
+
+`<module>-<colour>-<set>_v<version>.3mf`
+
+- **module:** `stage`, `crank`, `fan` or `bracket`
+- **colour:** `blue` or `grey`, the filament the plate is printed in
+- **set:** what makes this plate different from its siblings, for example `2st`, `3st`, `pins`, `hpb1`
+- **version:** goes up by one every time the plate changes
+
+| Today | Proposed |
+|---|---|
+| planetary_stabe_assembly_blues_2_rafted | stage-blue-2st_v2 |
+| planetary_stabe_assembly_blues_3 | stage-blue-3st_v2 |
+| planetary_stabe_assembly_grays_2 | stage-grey-2st_v1 |
+| crank_assembly_blues_rafted | crank-blue-kit_v2 |
+| crank_assembly_grays_1 / 2 / 3 | crank-grey-1st_v2 / 2st_v2 / 3st_v2 |
+| fan_assembly_blues | fan-blue-kit_v2 |
+| fan_assembly_grays_1 / 2 / 3 | fan-grey-1st_v1 / 2st_v1 / 3st_v1 |
+| fan_module_bracket+gear_cover | bracket-grey-hpb3-gc3_v1 |
+| handle_plate_bracket-1 / -2 | bracket-grey-hpb2_v1 / hpb1_v1 |
+
+Inside each plate, every object is named by its catalogue ID (`PGC5MT`, `CSP`, `DS5O`) rather than the old file name, so the plate itself shows what it prints.
+
+## Standards for new plates
+
+1. **Current catalogue files only.** Every part comes from `_all_parts` at its current revision. No copies of old exports.
+2. **One colour per plate.** Plates are planned around a filament swap, never a mid-print change.
+3. **Tight cores by default.** Use PGC5MT and PGC5OT. Standard cores only on a plate made for that purpose.
+4. **Shafts at 100% infill.** Set it per object on every DS and CS5 part. Everything else uses the profile default.
+5. **Pins go on the standard raft block.** 0.6 mm raft, 0.175 mm gap, 0.5–1.0 mm at 0.1 mm layers. Make blocks from one template, never by hand.
+6. **Settings come from the settings record.** A new plate uses the profile, layer height and infill the record lists for its kind of part. A plate for another printer gets its own file with the printer in the set name.
+7. **Slice before saving.** A plate is saved only after it slices cleanly, and its print time and grams are written in the plate list.
+8. **Every plate is in the plate list.** The list gives each plate's parts and quantities by catalogue ID, its colour, time, grams and version. The inventory app reads it.
+
+## Keeping plates current
+
+- **Plates live in the gearfinity repo** in a `plates` folder next to `_all_parts`, so every change is versioned with the parts it uses.
+- **When a part file changes**, a check compares every plate against the catalogue and lists each plate that still carries the old shape. I rebuild those plates with the same tool used in this round, slice them, bump their version and update the plate list. The check found this round's spindle and shaft differences.
+- **A changelog line** goes with every version bump: what changed and why.
+
+## Inventory app
+
+The plate list makes plates first-class in the inventory app:
+
+- **"Printed a plate"**: one tap adds every part on that plate to stock, in the plate's colour.
+- **"What to print next"**: the app compares stock against what the modules need (including colour) and ranks the plates by how much of the shortfall each one fills. It never suggests a plate that only adds parts you already have plenty of.
+- **Plate page**: parts, colour, time, grams and version for each plate, with a link to the file.
+
+I'll build this once you've approved the naming and the plate list is in the repo.
+
+## Also found
+
+- Four catalogue files are broken. PS58, PL67 and PL69 were exported in inches, so they open 25 times too small. CHG (crank handle grip) is empty, with no thickness. None of them is in a download bundle today; they're listed only as alternatives. They need a re-export from SolidWorks on ULTRA, which I can do.
+- The 3-stage blue plate prints its 20 short and 10 long pins without a raft. The raft standard covers rafted pins only, so I left them. Reply "raft them" if they should move onto a raft block too.
