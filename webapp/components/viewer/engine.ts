@@ -276,6 +276,24 @@ export class SceneEngine {
     return changed;
   }
 
+  /**
+   * Recolour parts, e.g. the slow crank handle grey. colorFor returns a CSS
+   * colour for an instance, or null to keep the CAD colour. Re-run after a
+   * build or part swap (swapped parts load with their own CAD colour).
+   */
+  tintParts(colorFor: (inst: Inst) => string | null) {
+    for (const inst of this.insts) {
+      const c = colorFor(inst);
+      if (!c) continue;
+      inst.obj.traverse((ch) => {
+        const mesh = ch as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats as THREE.MeshStandardMaterial[]) m.color?.set(c);
+      });
+    }
+  }
+
   bounds(): THREE.Box3 {
     this.root.updateMatrixWorld(true);
     return new THREE.Box3().setFromObject(this.root);

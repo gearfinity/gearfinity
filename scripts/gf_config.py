@@ -45,11 +45,22 @@ def build_variant(cfg, module, variant):
                 role = sname.replace("_", " ")
             add(pid, slot.get("qty", 1), role)
     if variant.get("cover"):
-        add(variant["cover"], 1, "gearbox cover")
+        add(variant["cover"], variant.get("cover_qty", 1), "gearbox cover")
     overrides = variant.get("slot_overrides", {})  # per-variant part, e.g. handle_plate HP1/HP3
     for sname, slot in module.get("shared_slots", {}).items():
         add(overrides.get(sname, slot["recommended"]), slot.get("qty", 1), slot.get("role", sname.replace("_", " ")))
     return agg
+
+
+def color_text(cfg, module, variant, pid):
+    """Recommended print colour for a part in this build, e.g. 'blue', or
+    '1 grey (slow end), 1 blue (fast end)' for a slot with a colour split."""
+    overrides = variant.get("slot_overrides", {})
+    for sname, slot in module.get("shared_slots", {}).items():
+        if overrides.get(sname, slot["recommended"]) == pid and slot.get("color_split"):
+            return ", ".join(f"{c['qty']} {c['color']}" + (f" ({c['note']})" if c.get("note") else "")
+                             for c in slot["color_split"])
+    return cfg.get("part_colors", {}).get(pid, "")
 
 
 def iter_builds(cfg):

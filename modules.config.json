@@ -10,6 +10,17 @@
   "core_style_codes": { "middle": "M", "outer": "O", "closed": "C" },
   "core_fit_codes": { "standard": "", "tight": "T" },
 
+  "colors": { "blue": "#4b60ca", "grey": "#9ea2aa" },
+  "_part_colors_source": "Recommended print colour per part, read from the CAD export colours (GLB materials). Parts without a CAD file follow their family (pins, cores, props, crank handles).",
+  "part_colors": {
+    "CH1": "blue", "CH2": "blue", "CS5": "blue", "DS5IL": "blue", "DS5I": "blue", "DS5OL": "blue", "DS5O": "blue",
+    "FP5CC": "blue", "FP5C": "blue", "H": "blue", "RB-2": "blue",
+    "PL71": "blue", "PL69": "blue", "PL67": "blue", "PS54": "blue", "PS56": "blue", "PS58": "blue",
+    "PGC5M": "blue", "PGC5MT": "blue", "PGC5O": "blue",
+    "CP": "grey", "CSS": "grey", "FC": "grey", "FF": "grey", "GC1": "grey", "GC2": "grey", "GC3": "grey",
+    "HP1": "grey", "HP2": "grey", "HP3": "grey", "PCB5": "grey", "PCT5": "grey", "PGSB62": "grey", "PSC": "grey"
+  },
+
   "submodules": {
     "planetary_stage": {
       "name": "Planetary Stage",
@@ -51,10 +62,10 @@
       "name": "Crank Module",
       "assembly_video": "https://www.youtube.com/watch?v=rEJv3zD0lIk",
       "shared_slots": {
-        "crank_handle":       { "recommended": "CH2", "alternatives": ["CH1"], "role": "crank handle (double; single = CH1)" },
-        "crank_plate":        { "recommended": "CP" },
-        "crank_shaft":        { "recommended": "CS5" },
-        "crank_shaft_sleeve": { "recommended": "CSS" },
+        "crank_handle":       { "recommended": "CH2", "qty": 2, "alternatives": ["CH1"], "role": "crank handles (double; single = CH1)", "color_split": [{ "color": "grey", "qty": 1, "note": "slow end", "role": "carrier" }, { "color": "blue", "qty": 1, "note": "fast end", "role": "sun" }] },
+        "crank_plate":        { "recommended": "CP", "qty": 2 },
+        "crank_shaft":        { "recommended": "CS5", "qty": 2 },
+        "crank_shaft_sleeve": { "recommended": "CSS", "qty": 2 },
         "drive_shaft_output": { "recommended": "DS5OL", "alternatives": ["DS5O"], "role": "crank-adjacent drive shaft - DS5OL locks to the crank shaft (DS5O = non-locking)" },
         "drive_shaft_input":  { "recommended": "DS5IL" },
         "handle":             { "recommended": "H", "qty": 2 },
@@ -66,7 +77,7 @@
       "variants": {
         "1-stage": { "stages": ["middle"], "cover": "GC1", "slot_overrides": { "handle_plate": "HP1" } },
         "2-stage": { "stages": ["middle", "middle"], "cover": "GC2" },
-        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "slot_overrides": { "handle_plate": "HP3" } }
+        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "cover_qty": 2, "slot_overrides": { "handle_plate": "HP3" } }
       }
     },
 
@@ -93,7 +104,7 @@
       "variants": {
         "1-stage": { "stages": ["middle"], "cover": "GC1", "slot_overrides": { "handle_plate": "HP1" } },
         "2-stage": { "stages": ["middle", "middle"], "cover": "GC2" },
-        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "slot_overrides": { "handle_plate": "HP3" } }
+        "3-stage": { "stages": ["middle", "outer", "middle"], "cover": "GC3", "cover_qty": 2, "slot_overrides": { "handle_plate": "HP3" } }
       }
     }
   }

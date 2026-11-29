@@ -4,16 +4,42 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  colorHex,
   config,
   corePid,
   fitsFor,
   moduleDef,
+  partColor,
   slotRows,
+  type Slot,
 } from "@/lib/config";
 import { bundleUrl, youtubeId } from "@/lib/bundles";
 import { chainStages, NOMINAL_TEETH } from "@/lib/gear-train";
 import { fetchScene, sceneUrl, type SceneData } from "@/lib/scene";
 import type { SceneEngine, Inst } from "@/components/viewer/engine";
+
+/** recommended print colour(s) for a part: one dot, or one per colour split */
+function ColorDots({ pid, slot }: { pid: string; slot?: Slot }) {
+  const split = slot?.color_split;
+  const items = split?.length
+    ? split.map((c) => ({ color: c.color, label: `${c.qty} ${c.color}${c.note ? ` (${c.note})` : ""}` }))
+    : partColor(pid)
+      ? [{ color: partColor(pid)!, label: partColor(pid)! }]
+      : [];
+  if (!items.length) return <span className="w-7" />;
+  const title = `print in ${items.map((i) => i.label).join(", ")}`;
+  return (
+    <span className="flex w-7 justify-end gap-0.5" title={title} aria-label={title}>
+      {items.map((i, k) => (
+        <span
+          key={k}
+          className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-zinc-600"
+          style={{ background: colorHex(i.color) }}
+        />
+      ))}
+    </span>
+  );
+}
 
 const SceneViewer = dynamic(() => import("@/components/viewer/SceneViewer"), {
   ssr: false,
@@ -306,6 +332,18 @@ export default function ConfiguratorShell({
     return [...new Set(pids)];
   }, [v, fits, rows, swaps]);
 
+  // colour splits in 3D, e.g. the slow (carrier-side) crank handle grey
+  const tintFor = useMemo(() => {
+    const byPid = new Map<string, Map<string, string>>();
+    for (const { name, slot } of rows) {
+      if (!slot.color_split) continue;
+      const roles = new Map<string, string>();
+      for (const c of slot.color_split) if (c.role) roles.set(c.role, colorHex(c.color));
+      byPid.set(swaps[name] ?? slot.recommended, roles);
+    }
+    return (inst: Inst) => byPid.get(inst.stem.split("_")[0])?.get(inst.kin.role) ?? null;
+  }, [rows, swaps]);
+
   // show swapped parts (e.g. CH2 -> CH1) in the 3D model
   const swapMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -320,7 +358,9 @@ export default function ConfiguratorShell({
     if (!e || !engineGen) return;
     let alive = true;
     e.swapParts(swapMap).then((changed) => {
-      if (!alive || !changed) return;
+      if (!alive) return;
+      e.tintParts(tintFor);
+      if (!changed) return;
       setSelection(null);
       setDetails("");
       e.setHighlight(e.insts, false);
@@ -329,7 +369,7 @@ export default function ConfiguratorShell({
     return () => {
       alive = false;
     };
-  }, [swapMap, engineGen, regroup]);
+  }, [swapMap, engineGen, regroup, tintFor]);
 
   const pickRow = (sel: Selection) =>
     isSel(sel) ? select(null) : select(sel);
@@ -414,10 +454,14 @@ export default function ConfiguratorShell({
             <span className="w-20 text-right font-mono text-xs">
               {corePid(style, fits[i])}
             </span>
+            <ColorDots pid={corePid(style, fits[i])} />
           </div>
         ))}
 
         <h2 className="section-h">Parts</h2>
+        <p className="-mt-1 mb-1 text-[0.68rem] text-zinc-500">
+          Dots show the recommended print colour (hover for detail).
+        </p>
         {rows.map(({ name, slot, qty }) => {
           const pid = swaps[name] ?? slot.recommended;
           return (
@@ -446,6 +490,7 @@ export default function ConfiguratorShell({
             ) : (
               <span className="font-mono text-xs">{slot.recommended}</span>
             )}
+            <ColorDots pid={pid} slot={slot} />
             <span className="w-8 text-right text-xs text-zinc-500">×{qty}</span>
           </div>
           );

@@ -10,12 +10,16 @@ export interface Slot {
   note?: string;
   alt_note?: string;
   fits_available?: Record<string, string[]>;
+  /** several colours for one slot, e.g. 1 grey (slow end) + 1 blue (fast end);
+   *  role = which scene instances (kin.role) get that colour in 3D */
+  color_split?: { color: string; qty: number; note?: string; role?: string }[];
 }
 
 export interface Variant {
   stages: string[];
   slot_overrides?: Record<string, string>;
   cover: string | null;
+  cover_qty?: number;
 }
 
 export interface ModuleDef {
@@ -30,6 +34,8 @@ export interface GfConfig {
   defaults: { core_fit: string };
   core_style_codes: Record<string, string>;
   core_fit_codes: Record<string, string>;
+  colors?: Record<string, string>;
+  part_colors?: Record<string, string>;
   submodules: {
     planetary_stage: {
       name: string;
@@ -74,11 +80,21 @@ export function slotRows(moduleId: string, variantName: string) {
     const per = typeof slot.qty === "number" ? slot.qty : 1;
     rows.push({ name, slot, qty: v.stages.length * per });
   }
-  if (v.cover) rows.push({ name: "gearbox cover", slot: { recommended: v.cover }, qty: 1 });
+  if (v.cover) rows.push({ name: "gearbox cover", slot: { recommended: v.cover }, qty: v.cover_qty ?? 1 });
   const overrides = v.slot_overrides ?? {}; // per-variant part, e.g. handle_plate HP1/HP3
   for (const [name, base] of Object.entries(mod.shared_slots ?? {})) {
     const slot = overrides[name] ? { ...base, recommended: overrides[name] } : base;
     rows.push({ name, slot, qty: slot.qty ?? 1 });
   }
   return rows;
+}
+
+/** Recommended print colour name for a part (e.g. "blue"), if known. */
+export function partColor(pid: string): string | undefined {
+  return config.part_colors?.[pid];
+}
+
+/** CSS colour for a colour name from the config ("blue" -> "#4b60ca"). */
+export function colorHex(name: string): string {
+  return config.colors?.[name] ?? name;
 }

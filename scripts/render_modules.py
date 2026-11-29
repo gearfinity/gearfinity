@@ -23,10 +23,10 @@ for mid, module, vname, variant, agg in gf.iter_builds(cfg):
             md.append(f"\n[Assembly video]({module['assembly_video']})")
     total = sum(q for q, _ in agg.values() if isinstance(q, int))
     md.append(f"\n### {vname}  -  {total}+ parts to print (pins TBD)\n")
-    md.append("| Part | Qty | Name | Role |")
-    md.append("|---|---|---|---|")
+    md.append("| Part | Qty | Name | Colour | Role |")
+    md.append("|---|---|---|---|---|")
     for pid, (qty, role) in agg.items():
-        md.append(f"| `{pid}` | {qty} | {NAMES.get(pid, '?')} | {role} |")
+        md.append(f"| `{pid}` | {qty} | {NAMES.get(pid, '?')} | {gf.color_text(cfg, module, variant, pid)} | {role} |")
     # alternatives once per module (after its first/last variant is fine; show under each module)
     last_variant = list(module["variants"]) [-1] == vname
     if last_variant:

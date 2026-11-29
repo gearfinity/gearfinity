@@ -61,10 +61,10 @@ def description(module, vname, variant, agg):
     if module.get("assembly_video"):
         L.append(f"Assembly video: {module['assembly_video']}\n")
     L.append("## What to print\n")
-    L.append("| Part ID | Qty | Name |")
-    L.append("|---|---|---|")
+    L.append("| Part ID | Qty | Name | Colour |")
+    L.append("|---|---|---|---|")
     for pid, (qty, _role) in agg.items():
-        L.append(f"| {pid} | {qty} | {NAMES.get(pid, '?')} |")
+        L.append(f"| {pid} | {qty} | {NAMES.get(pid, '?')} | {gf.color_text(cfg, module, variant, pid)} |")
     # swap notes
     swaps = []
     for sname, slot in module.get("shared_slots", {}).items():
