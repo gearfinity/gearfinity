@@ -6,7 +6,8 @@
   ],
   "_pin_model": "Planned (future phase): each part declares (a) how many pin-holes it has and (b) which non-pin parts it mates with. A pin spans ONE hole in EACH of two mating parts, so pins at an interface are shared and counted once - not summed per part. Total pins are then computed from the assembly graph rather than added up per part. Example: a planetary core has 8 pin-holes and each stage cover has 4; attaching 2 covers to one core uses 8 pins total (shared), not 16.",
 
-  "defaults": { "core_fit": "" },
+  "defaults": { "core_fit": "T" },
+  "_core_fit_default": "Tight cores by default for customer builds (Justin, 28 Nov 2026): standalone cores can skip in shipping and use; standard stays available.",
   "core_style_codes": { "middle": "M", "outer": "O", "closed": "C" },
   "core_fit_codes": { "standard": "", "tight": "T" },
 
@@ -35,7 +36,7 @@
         "note": "Picks which core variant aligns its ring slots with the open cover windows (aesthetic). Any style still functions. ('closed' code C is reserved; no closed part in the catalog currently.)"
       },
       "slots": {
-        "core":                  { "recommended": "PGC5{style}{fit}", "qty": 1, "role": "gear core", "alt_note": "T = tight fit (e.g. PGC5MT), for cores used standalone / outside a stage stack", "fits_available": { "middle": ["standard", "tight"], "outer": ["standard"] } },
+        "core":                  { "recommended": "PGC5{style}{fit}", "qty": 1, "role": "gear core", "alt_note": "T = tight fit (e.g. PGC5MT), the default; standard runs with less friction", "fits_available": { "middle": ["tight", "standard"], "outer": ["tight", "standard"] } },
         "planet_carrier_bottom": { "recommended": "PCB5", "qty": 1 },
         "planet_carrier_top":    { "recommended": "PCT5", "qty": 1 },
         "planet_sleeve_bearing": { "recommended": "PGSB62", "qty": 3, "_confirm": "qty per stage" },

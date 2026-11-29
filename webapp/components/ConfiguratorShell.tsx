@@ -8,6 +8,7 @@ import {
   config,
   renderHex,
   corePid,
+  defaultFit,
   fitsFor,
   moduleDef,
   partColor,
@@ -76,7 +77,7 @@ export default function ConfiguratorShell({
   const [variant, setVariant] = useState(variantNames[0]);
   const v = mod.variants[variant];
 
-  const [fits, setFits] = useState<string[]>(() => v.stages.map(() => "standard"));
+  const [fits, setFits] = useState<string[]>(() => v.stages.map((s) => defaultFit(s)));
   const [swaps, setSwaps] = useState<Record<string, string>>({});
   const [live3d, setLive3d] = useState<Record<string, boolean>>({});
   const [scene, setScene] = useState<SceneData | null>(null);
@@ -129,7 +130,8 @@ export default function ConfiguratorShell({
   useEffect(() => {
     const q = new URLSearchParams();
     q.set("v", variant);
-    if (fits.some((f) => f !== "standard")) q.set("fits", fits.join(","));
+    const stagesNow = mod.variants[variant]?.stages ?? [];
+    if (fits.some((f, i) => f !== defaultFit(stagesNow[i] ?? "middle"))) q.set("fits", fits.join(","));
     for (const [k, val] of Object.entries(swaps)) q.set(`s.${k}`, val);
     const qs = q.toString();
     window.history.replaceState(null, "", `${window.location.pathname}?${qs}`);
@@ -174,12 +176,12 @@ export default function ConfiguratorShell({
       setFits(
         stages.map((style, i) => {
           const f = p.fits?.[i];
-          return f && fitsFor(style).includes(f) ? f : "standard";
+          return f && fitsFor(style).includes(f) ? f : defaultFit(style);
         }),
       );
       setSwaps(p.swaps ?? {});
     } else {
-      setFits(stages.map(() => "standard"));
+      setFits(stages.map((s) => defaultFit(s)));
       setSwaps({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -328,7 +330,7 @@ export default function ConfiguratorShell({
 
   // unique part IDs of the configured build (cores + selected slot parts)
   const buildPids = useMemo(() => {
-    const pids = v.stages.map((style, i) => corePid(style, fits[i] ?? "standard"));
+    const pids = v.stages.map((style, i) => corePid(style, fits[i] ?? defaultFit(style)));
     for (const { name, slot } of rows) pids.push(swaps[name] ?? slot.recommended);
     return [...new Set(pids)];
   }, [v, fits, rows, swaps]);

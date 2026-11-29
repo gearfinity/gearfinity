@@ -63,6 +63,11 @@ export function corePid(style: string, fit: string): string {
     .replace("{fit}", config.core_fit_codes[fit] ?? "");
 }
 
+/** Default core fit for a stage style: the first listed (tight, since 28 Nov 2026). */
+export function defaultFit(style: string): string {
+  return fitsFor(style)[0] ?? "standard";
+}
+
 export function fitsFor(style: string): string[] {
   const fits =
     config.submodules.planetary_stage.slots.core.fits_available ?? {};
