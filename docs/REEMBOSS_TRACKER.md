@@ -58,3 +58,10 @@ static reference.)
 - [ ] **PGC5O15** — emboss `PGC5O15` (was `PGC5-3S15`) · `PGC5O15_planetary_gear_core`
 - [ ] **PSC** — emboss `PSC` (was `PSC-1`) · `PSC_planetary_stage_cover`
 - [ ] **RB-2** — emboss `RB-2` (was `RB-1`) · `RB-2_roller_bearing`
+
+## Tight cores: engraving baked into the imported body (29 Nov 2026)
+
+- **PGC5MT** still engraves `PGC5-2S15` and **PGC5OT** engraves `PGC5O` in the SLDPRT. The old text is part of the imported core body, so editing the label sketch (PGC5MT Sketch32 / Cut-Extrude13, PGC5OT Sketch37 / Cut-Extrude20) only adds a second label on top.
+- The printable STLs were relabelled directly (old engraving filled, new text cut 1 mm deep); the gear bodies are unchanged.
+- To fix the CAD: remove the old engraving from the imported body (or re-import a clean core), then set the label sketch text to the new ID.
+- Rebuilding PGC5MT keeps the tight gears; it also drops two stray unscaled duplicate bodies (sun and part of a planet) left in the saved file.
