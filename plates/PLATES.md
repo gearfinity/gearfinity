@@ -1,6 +1,6 @@
 # Gearfinity print plates
 
-Version 1.1 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
+Version 1.2 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
 
 This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, the naming pattern, standards for new plates, and how plates connect to the inventory app.
 
@@ -16,17 +16,17 @@ Production plates. All use the Neptune 3 Pro printer profile; the print settings
 | Plate | Colour | Prints (catalogue IDs) | This round |
 |---|---|---|---|
 | stage-blue-2st_v2 | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | updated |
-| stage-blue-3st_v2 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
+| stage-blue-3st_v3 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
 | stage-grey-2st_v1 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
 | crank-blue-kit_v2 | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | updated |
-| crank-grey-1st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
+| crank-grey-1st_v3 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
 | crank-grey-2st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
 | crank-grey-3st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS | updated |
 | fan-blue-kit_v2 | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | updated |
-| fan-grey-1st_v1 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
+| fan-grey-1st_v2 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
 | fan-grey-2st_v1 | grey | CP, GC2, HP2, FC, FF, CSS | no change needed |
-| fan-grey-3st_v1 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
-| bracket-grey-hpb3-gc3_v1 | grey | GC3 (the second half), HPB3 | no change needed |
+| fan-grey-3st_v2 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
+| bracket-grey-hpb3-gc3_v2 | grey | GC3 (the second half), HPB3 | no change needed |
 | bracket-grey-hpb2_v1 | grey | 2× HPB2 | no change needed |
 | bracket-grey-hpb1_v1 | grey | 2× HPB1 | no change needed |
 
@@ -79,19 +79,23 @@ Every choice the plates depend on, where it came from, and what to change if a p
 | Gear cores | tight: PGC5MT (2-stage), PGC5OT (3-stage) | your decision 28 Nov, "tight cores by default" | **untested** on these plates | Gears bind: switch the plate back to PGC5M / PGC5O |
 | Core orientation | the same as your original plates (3-stage core small face down) | your original plates | carried over | — |
 
-### Print profiles (as they are on your plates today)
+### Print profile
+
+Every plate uses **0.28 mm SUPERDRAFT at 5% infill**. Shafts and other load-bearing parts get 100% infill per object in the plate file (see the shaft row above). This is your standard: "for most prints I will be going with the 0.28mm SUPERDRAFT setting and 5% infill (exceptions for drive/crank shafts or other load bearing parts)", 29 Nov 2026.
 
 All plates: Neptune 3 Pro, 0.4 mm nozzle, Generic PLA @ELEGOO at 205 °C, bed 60 °C, 0.2 mm first layer, 2 perimeters, grid infill, no supports, no brim, 1 skirt.
 
-| Plates | Profile | Layer | Infill |
-|---|---|---|---|
-| 2-stage blue, stage grey 2, crank blue | 0.28 mm SUPERDRAFT | 0.28 mm | 5% |
-| crank grey 2 and 3, fan blue, fan grey 2, both bracket-half plates | 0.28 mm SUPERDRAFT (a copy) | 0.28 mm | 5% |
-| fan grey 3 | 0.28 mm SUPERDRAFT (a copy) | 0.28 mm | 20% |
-| 3-stage blue | 0.20 mm NORMAL | 0.20 mm | 5% |
-| crank grey 1, fan grey 1, fan bracket + gear cover | 0.20 mm NORMAL | 0.20 mm | 20% |
+Five plates moved to this profile from 0.20 mm and/or 20% infill, sliced before and after:
 
-I didn't change any of these. The mix looks accidental in places: fan grey 3 is the only 0.28 mm plate at 20%, and the 1-stage grey plates use 0.20 mm while the 2- and 3-stage ones use 0.28 mm. If you remember why, I'll write the reason in here. Otherwise we can settle on one profile per kind of part.
+| Plate | Was | Now |
+|---|---|---|
+| crank-grey-1st_v3 | 0.20 mm, 20%: 15h 44m, 132.8 g | 10h 06m, 112.0 g |
+| fan-grey-1st_v2 | 0.20 mm, 20%: 24h 13m, 200.1 g | 15h 27m, 164.9 g |
+| fan-grey-3st_v2 | 0.28 mm, 20%: 20h 27m, 221.9 g | 17h 10m, 183.4 g |
+| bracket-grey-hpb3-gc3_v2 | 0.20 mm, 20%: 7h 33m, 52.4 g | 4h 52m, 44.4 g |
+| stage-blue-3st_v3 | 0.20 mm, 5%: 7h 22m, 54.5 g | 5h 30m, 54.0 g |
+
+Status: **untested** at 0.28 mm for these five. If a part on them prints weak or rough (the PGC5OT core on stage-blue-3st is the one to watch), move that plate back to 0.20 mm.
 
 ### How to change a setting
 

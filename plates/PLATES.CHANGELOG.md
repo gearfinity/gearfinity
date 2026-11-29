@@ -1,5 +1,9 @@
 # Gearfinity print plates: changelog
 
+## 1.2 · 29 Nov 2026
+- Justin set the standard print profile: 0.28 mm SUPERDRAFT at 5% infill, shafts and load-bearing parts excepted (29 Nov, 11:18). Five plates moved to it as new versions: crank-grey-1st_v3, fan-grey-1st_v2, fan-grey-3st_v2, bracket-grey-hpb3-gc3_v2, stage-blue-3st_v3. Per-object 100% shaft infill kept. Re-sliced; times and grams in the settings record.
+- "Print profiles" section now states the one profile instead of the mix found on the plates.
+
 ## 1.1 · 29 Nov 2026
 - Naming pattern approved by Justin ("names ok", 29 Nov 10:01). All 14 production plates renamed and copied into this folder; every object inside a plate is named by its catalogue ID, merged objects and raft blocks by their contents. Geometry and settings unchanged.
 - Plate table uses the new names. "What I need from you" no longer asks for the naming approval and points to this folder.
