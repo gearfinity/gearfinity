@@ -48,3 +48,21 @@ planetary_gear_stage,PCT5,Planet Carrier Top
 planetary_gear_stage,PGSB62,Planet Gear Sleeve Bearing
 planetary_gear_stage,PGC5M15,Planetary Gear Core
 planetary_gear_stage,PSC,Planetary Stage Cover
+omnibox_module,BG20D,Bevel Gear 20-tooth drive
+omnibox_module,BG15D,Bevel Gear 15-tooth drive
+omnibox_module,BGS15,Bevel Gear Sleeve, 15-tooth
+omnibox_module,BGS20,Bevel Gear Sleeve, 20-tooth
+omnibox_module,BSP15,Bevel Spacer, 15-tooth
+omnibox_module,BSP20,Bevel Spacer, 20-tooth
+omnibox_module,BDS15,Bevel Drive Shaft, 15-tooth
+omnibox_module,BDS20,Bevel Drive Shaft, 20-tooth
+omnibox_module,BCC,Bevel Cube Cap
+omnibox_module,BCF,Bevel Cube Frame
+omnibox_module,CS5B,Crank Shaft 5:1, bevel
+omnibox_module,DS5B,Drive Shaft 5:1, bevel crank
+omnibox_module,CSSB,Crank Shaft Sleeve, bevel
+omnibox_module,HG,Grip Handle Half
+omnibox_module,CH1,Crank Handle
+omnibox_module,CP,Crank Plate
+omnibox_module,CS5,Crank Shaft
+omnibox_module,CSS,Crank Shaft Sleeve

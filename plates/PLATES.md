@@ -1,6 +1,6 @@
 # Gearfinity print plates
 
-Version 1.2 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
+Version 1.3 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
 
 This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, the naming pattern, standards for new plates, and how plates connect to the inventory app.
 
@@ -31,6 +31,17 @@ Production plates. All use the Neptune 3 Pro printer profile; the print settings
 | bracket-grey-hpb1_v1 | grey | 2× HPB1 | no change needed |
 
 Test and older files are left as they are: pin-1-1_raft_test, the roller_bearing_raft_test files, test-tolerances-1, the _testing_core_sizes plate, the davincibomb core, and the no_pins / pins_only variants.
+
+### Omnibox (draft plates)
+
+| Plate | Colour | Prints | Settings | Time · filament |
+|---|---|---|---|---|
+| omnibox-grey-frame_v1 | grey | BCF, 4× BGS15, 2× BGS20, 4× BSP15, 2× BSP20, CSSB | 0.28 mm, 5%, supports on | 19 h 8 min · 152 g |
+| omnibox-grey-caps_v1 | grey | 2× BCC (edge to edge on the bed) | 0.28 mm, 5% | 5 h 14 min · 63 g |
+| omnibox-blue-gears_v1 | blue | 2× BG20D, 4× BG15D, 2× HG | 0.2 mm, 3 walls, 5% | 13 h 14 min · 100 g |
+| omnibox-blue-shafts_v1 | blue | 4× BDS15, BDS20, DS5B, CS5B | 0.2 mm, 100% | 3 h 2 min · 29 g |
+
+Sliced from fresh SolidWorks part exports. The crank handles, crank plates, CS5, CSS and the planetary stage come from the existing crank and stage plates.
 
 ## What changed in this round
 

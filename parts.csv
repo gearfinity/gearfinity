@@ -186,3 +186,44 @@ PSC,PSC-1,1,Planetary Stage Cover,Planetary stage cover.,"- Perimeters: 3
 RB-2,RB-1,2,Roller Bearing,Roller Bearing. 22 mm OD. 8 mm ID.,"- Infill: 100%
 - Layer height: 0.2 mm
 - Supports: optional raft if you have trouble with the first layer",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/RB-2_roller_bearing.STL
+BG20D,,1,Bevel Gear 20-tooth drive,"Bevel gear, 20 teeth, drive gear. The two big gears in the omnibox core (top and bottom). Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_gear_20_drive.SLDPRT).","- Perimeters: 3
+- Infill: any/5%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BG20D_bevel_gear.STL
+BGS15,,1,"Bevel Gear Sleeve, 15-tooth","Flanged sleeve bearing the 15-tooth gear turns on, set in the cube frame. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_sleeve.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BGS15_bevel_gear_sleeve.STL
+BGS20,,1,"Bevel Gear Sleeve, 20-tooth","Flanged sleeve bearing the 20-tooth gear turns on. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_sleeve_20.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BGS20_bevel_gear_sleeve.STL
+BSP15,,1,"Bevel Spacer, 15-tooth","Spacer on the 15-tooth gear's shaft (19 mm). Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_spacer_5.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BSP15_bevel_spacer.STL
+BSP20,,1,"Bevel Spacer, 20-tooth","Spacer on the 20-tooth gear's shaft (12 mm). Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_spacer_5_20.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BSP20_bevel_spacer.STL
+BDS15,,1,"Bevel Drive Shaft, 15-tooth","Shaft keyed to a 15-tooth gear; the side outputs (5:1 shaft profile, 39.6 mm). Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_drive_shaft_5.SLDPRT).","- Infill: 100%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BDS15_bevel_drive_shaft.STL
+BDS20,,1,"Bevel Drive Shaft, 20-tooth","Shaft keyed to a 20-tooth gear (30 mm). Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_drive_shaft_5_20.SLDPRT).","- Infill: 100%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BDS20_bevel_drive_shaft.STL
+BCC,,1,Bevel Cube Cap,"Top and bottom cap of the omnibox cube, 105 x 105 mm. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_stage_cap-1.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BCC_bevel_cube_cap.STL
+BCF,,1,Bevel Cube Frame,"The cube body that holds the six bevel gears, 105 x 105 x 60 mm. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_stage_cover_3.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: on (the bores have floating bridges)",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BCF_bevel_cube_frame.STL
+CS5B,,1,"Crank Shaft 5:1, bevel","Longer crank shaft (37 mm) for the omnibox's top crank. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/crank_shaft_5.SLDPRT).","- Infill: 100%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/CS5B_crank_shaft.STL
+DS5B,,1,"Drive Shaft 5:1, bevel crank","Drive shaft from the crank into the top 20-tooth gear. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/crank_drive_shaft_bevel_5_2.SLDPRT).","- Infill: 100%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/DS5B_drive_shaft.STL
+CSSB,,1,"Crank Shaft Sleeve, bevel","Crank shaft sleeve sized for the 20-tooth bevel stack. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/bevel_crank_shaft_sleeve_20.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/CSSB_crank_shaft_sleeve.STL
+HG,,1,Grip Handle Half,"Knurled grip half for the omnibox's bottom handle (120 mm); two make one grip. Proposed ID, 29 Nov 2026 (source model: thingiverse/Planetary_gear/handle-2.SLDPRT).","- Perimeters: 3
+- Infill: any/5%
+- Layer height: 0.2 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/HG_grip_handle_half.STL

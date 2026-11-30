@@ -1,5 +1,8 @@
 # Gearfinity print plates: changelog
 
+## 1.3 · 29 Nov 2026
+- Four draft Omnibox plates added (Justin, 29 Nov 16:50: make the omnibox product ready): omnibox-grey-frame_v1, omnibox-grey-caps_v1, omnibox-blue-gears_v1, omnibox-blue-shafts_v1, with a table in "The plates".
+
 ## 1.2 · 29 Nov 2026
 - Justin set the standard print profile: 0.28 mm SUPERDRAFT at 5% infill, shafts and load-bearing parts excepted (29 Nov, 11:18). Five plates moved to it as new versions: crank-grey-1st_v3, fan-grey-1st_v2, fan-grey-3st_v2, bracket-grey-hpb3-gc3_v2, stage-blue-3st_v3. Per-object 100% shaft infill kept. Re-sliced; times and grams in the settings record.
 - "Print profiles" section now states the one profile instead of the mix found on the plates.

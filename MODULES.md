@@ -194,3 +194,32 @@
 - **PL71** (long pins (PL69/PL67 = looser fit)) - alternatives: `PL69`, `PL67`
 - **Cores**: standard fit recommended; a `T` (tight) variant (e.g. `PGC5MT`) reduces gear skipping when a core is used standalone. Any slot style still functions.
 
+## Omnibox (draft, 29 Nov 2026)
+
+Bevel-gear cube gearbox: a crank on top drives two 20-tooth and four 15-tooth bevel gears in a 146 mm cube, with a grip
+handle below and outputs on the side faces (each side turns 4:3 against the input). One planetary stage sits on a side face.
+Source assembly: `thingiverse/Planetary_gear/omnibox_module.SLDASM`. Part numbers are proposed and wait on sign-off.
+
+| Part | Qty | Colour |
+|---|---|---|
+| BG20D Bevel Gear 20-tooth drive | 2 | blue |
+| BG15D Bevel Gear 15-tooth drive | 4 | blue |
+| BGS15 Bevel Gear Sleeve, 15-tooth | 4 | grey |
+| BGS20 Bevel Gear Sleeve, 20-tooth | 2 | grey |
+| BSP15 Bevel Spacer, 15-tooth | 4 | grey |
+| BSP20 Bevel Spacer, 20-tooth | 2 | grey |
+| BDS15 Bevel Drive Shaft, 15-tooth | 4 | blue |
+| BDS20 Bevel Drive Shaft, 20-tooth | 1 | blue |
+| BCC Bevel Cube Cap | 2 | grey |
+| BCF Bevel Cube Frame | 1 | grey |
+| CS5B Crank Shaft 5:1, bevel | 1 | blue |
+| DS5B Drive Shaft 5:1, bevel crank | 1 | blue |
+| CSSB Crank Shaft Sleeve, bevel | 1 | grey |
+| HG Grip Handle Half | 2 | blue |
+| CH1 Crank Handle | 2 | blue |
+| CP Crank Plate | 2 | grey |
+| CS5 Crank Shaft | 1 | blue |
+| CSS Crank Shaft Sleeve | 1 | grey |
+| Planetary stage (standalone set above) | 1 | — |
+
+Plates: `plates/omnibox-grey-frame_v1`, `omnibox-grey-caps_v1`, `omnibox-blue-gears_v1`, `omnibox-blue-shafts_v1`.

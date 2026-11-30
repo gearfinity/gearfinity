@@ -154,6 +154,7 @@ ID  =  FAMILY [PRIMARY] [SEGMENT...] [ "-" REV ]
 | `C` / `M` / `O` | ring slot style: closed / middle / outer (gear cores) |
 | `S` / `L` | pin size: short / long |
 | `D` / `N` | gear role: drive / driven |
+| `B` | bevel-interface variant of a crank or drive part (`CS5B`, `DS5B`, `CSSB`) *(proposed)* |
 
 ---
 
@@ -188,6 +189,12 @@ ID  =  FAMILY [PRIMARY] [SEGMENT...] [ "-" REV ]
 | Planetary Stage Cover | `PSC` | `PSC` | (single) |
 | Roller Bearing | `RB` | `RB` (bore added only if >1) | (single today) |
 | Bevel Gear | `BG` | `BG<teeth><D/N>` | `BG15D` = 15-tooth drive |
+| Bevel Gear Sleeve *(proposed)* | `BGS` | `BGS<teeth>` | `BGS15` = sleeve for the 15-tooth gear |
+| Bevel Spacer *(proposed)* | `BSP` | `BSP<teeth>` | `BSP20` = spacer on the 20-tooth gear's shaft |
+| Bevel Drive Shaft *(proposed)* | `BDS` | `BDS<teeth>` | `BDS15` = shaft keyed to a 15-tooth gear |
+| Bevel Cube Cap *(proposed)* | `BCC` | `BCC` | (single) |
+| Bevel Cube Frame *(proposed)* | `BCF` | `BCF` | (single) |
+| Grip Handle (half) *(proposed)* | `HG` | `HG` | (single) |
 
 ### Per-family defaults (omitted from the ID)
 
