@@ -65,5 +65,5 @@ static reference.)
 - **PGC5OT** label sketch (Sketch37 / Cut-Extrude20) now reads `PGC5OT` in Impact 12 pt.
 - The old engraving was never baked into the imported body; the label text only changes when edited inside the sketch (by hand, or by API between EditSketch and exiting the sketch).
 - The shipped STLs are the approved relabelled meshes (same labels, same gears). Note: a fresh STL export of PGC5OT from CAD comes out flipped (label on the top face) compared with the shipped file, so check orientation before replacing it.
-- Rebuilding PGC5MT drops two stray unscaled duplicate bodies (a sun and part of a planet) that sat inside the old saved shape; the tight gears are kept.
+- Rebuilding PGC5MT drops two stray unscaled duplicate bodies (a sun and part of a planet) that sat inside the old saved shape; the tight gears are kept. The shipped STL still carried them until 1 Dec 2026: the stray sun has a plain round bore and filled the triangle drive hole on printed cores. The STLs now have both bodies removed. Any fresh export from CAD must be checked for a single sun with the triangle.
 - Backups of the previous CAD files: C:\Users\headl\gf-swfix-backup on ULTRA.
