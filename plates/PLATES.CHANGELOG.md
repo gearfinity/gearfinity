@@ -1,5 +1,9 @@
 # Gearfinity print plates: changelog
 
+## 1.4 · 30 Nov 2026
+- Raft test results in (Justin, 30 Nov 22:17 and 22:26) and the standard approved (22:29, "yes"): 0.6 mm raft, 0.20 mm gap, 0.1 mm layers from 0.5 to 1.2 mm, for pins and roller bearings. Settings record rows now proven; bearings without fine layers (B4) recorded as one good print to repeat.
+- New versions: stage-blue-2st_v3, crank-blue-kit_v3, fan-blue-kit_v3 (pin gap 0.175 to 0.20 mm; fan bearing raft band 0.4–0.9 to 0.5–1.2 mm) and stage-blue-3st_v4 (its 20 short and 10 long pins now on two raft blocks, as the standard covers every pin). Re-sliced; G-code on OctoPrint, app plates renamed with new times and grams.
+
 ## 1.3 · 29 Nov 2026
 - Four draft Omnibox plates added (Justin, 29 Nov 16:50: make the omnibox product ready): omnibox-grey-frame_v1, omnibox-grey-caps_v1, omnibox-blue-gears_v1, omnibox-blue-shafts_v1, with a table in "The plates".
 

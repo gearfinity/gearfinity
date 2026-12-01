@@ -1,13 +1,13 @@
 # Gearfinity print plates
 
-Version 1.3 · 29 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
+Version 1.4 · 30 Nov 2026 · changes are logged in PLATES.CHANGELOG.md
 
 This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, the naming pattern, standards for new plates, and how plates connect to the inventory app.
 
 ## What I need from you
 
-1. **Print-test one updated plate.** Start with `stage-blue-2st_v2.3mf`, in this `plates` folder of the gearfinity repo (on ULTRA: `Documents\GitHub\gearfinity\plates`). Your original files in `Documents\Gearfinity\etsy` are untouched. Reply "plates good", or tell me what printed wrong.
-2. **Nothing to decide on the raft gap yet.** It's 0.175 mm for now and marked untested in the settings record below. Your first print tells us whether to change it.
+1. **Print-test one updated plate.** Start with `stage-blue-2st_v3.3mf`, in this `plates` folder of the gearfinity repo (on ULTRA: `Documents\GitHub\gearfinity\plates`). Your original files in `Documents\Gearfinity\etsy` are untouched. Reply "plates good", or tell me what printed wrong.
+2. **Nothing to decide on rafts.** The raft test settled them (results in RAFT_TEST.md): 0.6 mm raft, 0.20 mm gap, fine 0.1 mm layers. Every blue plate now uses that.
 
 ## The plates
 
@@ -15,14 +15,14 @@ Production plates. All use the Neptune 3 Pro printer profile; the print settings
 
 | Plate | Colour | Prints (catalogue IDs) | This round |
 |---|---|---|---|
-| stage-blue-2st_v2 | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | updated |
-| stage-blue-3st_v3 | blue | 1× PGC5OT, 2× DS5O, 1× PT, 20× PS54, 10× PL71 (no raft) | updated |
+| stage-blue-2st_v3 | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | raft gap 0.20 mm |
+| stage-blue-3st_v4 | blue | 1× PGC5OT, 2× DS5O, 1× PT, raft block of 20× PS54, raft block of 10× PL71 | pins on rafts |
 | stage-grey-2st_v1 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
-| crank-blue-kit_v2 | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | updated |
+| crank-blue-kit_v3 | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | raft gap 0.20 mm |
 | crank-grey-1st_v3 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
 | crank-grey-2st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
 | crank-grey-3st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS | updated |
-| fan-blue-kit_v2 | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | updated |
+| fan-blue-kit_v3 | blue | PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings | raft gap 0.20 mm, bearing fine layers 0.5–1.2 mm |
 | fan-grey-1st_v2 | grey | CP, GC1, HP1, FC, FF, CSS | no change needed |
 | fan-grey-2st_v1 | grey | CP, GC2, HP2, FC, FF, CSS | no change needed |
 | fan-grey-3st_v2 | grey | CP, 1× GC3, HP3, FC, FF, CSS | no change needed |
@@ -46,7 +46,7 @@ Sliced from fresh SolidWorks part exports. The crank handles, crank plates, CS5,
 ## What changed in this round
 
 - **Cores:** both planetary blue plates now use the tight cores: PGC5MT on the 2-stage plate and PGC5OT on the 3-stage plate. Each core sits in the same spot and the same orientation as your original.
-- **Pin raft blocks:** all three rafted pin blocks (2-stage blue, crank blue, fan blue) now match the pin-1-1 raft test. The raft is 0.6 mm, the air gap from raft to pins is 0.175 mm (up from 0.15 mm), and the 0.5–1.0 mm band prints at 0.1 mm layers.
+- **Pin raft blocks:** every pin on a blue plate now sits on a raft at the raft-test standard: 0.6 mm raft, 0.20 mm air gap, and 0.1 mm layers from 0.5 to 1.2 mm. That includes the 3-stage blue plate, whose pins used to print loose, and the fan blue plate's roller bearing rafts.
 - **Changed parts swapped for current files:** the crank spindle (CSP) on every crank and fan plate, and the output drive shafts (DS5O, DS5OL). Each one differed from the catalogue file by a fraction of a percent in volume.
 - **100% infill** added to every shaft that was missing it: the crank shafts (CS5), DS5OL and DS5I on the crank and fan blue plates. The DS5ILT on the crank blue plate was set to 5% and is now 100%.
 - **Everything else** on the plates already matched the catalogue exactly, so I left it alone. The one exception is the crank handle grips: I couldn't compare them because the catalogue grip file is broken (see the last section), so they stay as they were.
@@ -55,10 +55,10 @@ Slice comparison, original vs updated:
 
 | Plate | Original | Updated |
 |---|---|---|
-| 2-stage blue (planetary_stabe_assembly_blues_2_rafted) | 11h 16m, 111.9 g | 11h 35m, 113.9 g |
-| 3-stage blue (planetary_stabe_assembly_blues_3) | 7h 22m, 54.4 g | 7h 22m, 54.5 g |
-| crank blue (crank_assembly_blues_rafted) | 9h 27m, 85.2 g | 10h 24m, 94.4 g |
-| fan blue (fan_assembly_blues) | 9h 57m, 88.7 g | 10h 31m, 95.4 g |
+| 2-stage blue (planetary_stabe_assembly_blues_2_rafted) | 11h 16m, 111.9 g | 11h 36m, 113.7 g |
+| 3-stage blue (planetary_stabe_assembly_blues_3) | 7h 22m, 54.4 g | 6h 9m, 58.9 g (0.28 mm profile, pins on rafts) |
+| crank blue (crank_assembly_blues_rafted) | 9h 27m, 85.2 g | 10h 28m, 94.3 g |
+| fan blue (fan_assembly_blues) | 9h 57m, 88.7 g | 10h 39m, 95.4 g |
 | crank grey 1 | 15h 45m, 132.8 g | 15h 44m, 132.8 g |
 | crank grey 2 | 11h 57m, 128.9 g | 11h 57m, 128.8 g |
 | crank grey 3 | 14h 54m, 158.0 g | 14h 53m, 158.0 g |
@@ -75,10 +75,11 @@ Every choice the plates depend on, where it came from, and what to change if a p
 
 | Setting | Value | Where it came from | Status | If a print goes wrong |
 |---|---|---|---|---|
-| Raft thickness | 0.6 mm (a solid box under the pins) | Every rafted pin block and the pin-1-1 test | carried over | Raft curls or breaks when you remove it: make it 0.8 mm |
-| Raft-to-pin air gap | **0.175 mm** | pin-1-1 raft test | **untested** | Pins weld to the raft: raise to 0.2–0.275 mm. Pins come loose or have rough bottoms: lower to 0.15 mm |
-| Earlier gaps | 0.15 mm on the three production plates; 0.275 mm in the July PS54/PS56 rafted-pin files | the files themselves | history | Use these as the known range when adjusting |
-| Fine layer band | 0.5–1.0 mm printed at 0.1 mm layers | pin-1-1 raft test; the fan blue plate already had it | carried over | Bottoms of pins rough: widen the band to 0.4–1.2 mm |
+| Raft thickness | 0.6 mm (a solid box under the pins) | raft test 30 Nov: 0.6 and 0.8 mm printed the same (P5, P6) | **proven** | Raft curls or breaks when you remove it: make it 0.8 mm |
+| Raft-to-part air gap | **0.20 mm**, pins and roller bearings | raft test 30 Nov: 0.15–0.20 mm good (P1–P3, B1, B2), 0.20 mm came off most gently (B2); 0.25 mm rough or stringy (P4, B3) | **proven** | Parts weld to the raft: 0.20 mm is the top of the good range, so check the fine layers first. Rough bottoms: 0.175 mm |
+| Fine layer band | 0.5–1.2 mm printed at 0.1 mm layers | raft test 30 Nov: every pin raft without it failed (P7, P8) | **proven** for pins | Bottoms of pins rough: widen the band to 0.4–1.3 mm |
+| Bearings without fine layers | 0.20 mm gap, no fine band | raft test 30 Nov: B4 was the cleanest bearing, one sample | **untested** (one good print) | Try it on the next plate with bearings; make it the bearing standard if it prints clean twice |
+| Earlier gaps | 0.15 mm on the original production plates; 0.175 mm on the 29 Nov versions; 0.275 mm in the July PS54/PS56 rafted-pin files | the files themselves | history | — |
 | Pins on the block | modern PS54 / PS56 / PL71 shapes, unchanged | checked against the catalogue: exact match | proven | — |
 | "Empty layer" warning in PrusaSlicer | expected, caused by the air gap | the original plates show it too | carried over | Ignore it |
 
@@ -141,7 +142,7 @@ Inside each plate, every object is named by its catalogue ID (`PGC5MT`, `CSP`, `
 2. **One colour per plate.** Plates are planned around a filament swap, never a mid-print change.
 3. **Tight cores by default.** Use PGC5MT and PGC5OT. Standard cores only on a plate made for that purpose.
 4. **Shafts at 100% infill.** Set it per object on every DS and CS5 part. Everything else uses the profile default.
-5. **Pins go on the standard raft block.** 0.6 mm raft, 0.175 mm gap, 0.5–1.0 mm at 0.1 mm layers. Make blocks from one template, never by hand.
+5. **Pins and bearings go on the standard raft.** 0.6 mm raft, 0.20 mm gap, 0.5–1.2 mm at 0.1 mm layers. Make blocks with the plate tools, never by hand.
 6. **Settings come from the settings record.** A new plate uses the profile, layer height and infill the record lists for its kind of part. A plate for another printer gets its own file with the printer in the set name.
 7. **Slice before saving.** A plate is saved only after it slices cleanly, and its print time and grams are written in the plate list.
 8. **Every plate is in the plate list.** The list gives each plate's parts and quantities by catalogue ID, its colour, time, grams and version. The inventory app reads it.
@@ -162,4 +163,3 @@ The app holds every plate in this folder: its parts and quantities by catalogue 
 ## Also found
 
 - Four catalogue files are broken. PS58, PL67 and PL69 were exported in inches, so they open 25 times too small. CHG (crank handle grip) is empty, with no thickness. None of them is in a download bundle today; they're listed only as alternatives. They need a re-export from SolidWorks on ULTRA, which I can do.
-- The 3-stage blue plate prints its 20 short and 10 long pins without a raft. The raft standard covers rafted pins only, so I left them. Reply "raft them" if they should move onto a raft block too.
