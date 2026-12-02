@@ -1,5 +1,8 @@
 # Gearfinity print plates: changelog
 
+## 1.6 · 1 Dec 2026
+- stage-grey-2st_v2 (Justin, 1 Dec 22:41: test small round rafts under each sleeve bearing with the pin raft settings). Each of the 9 PGSB62 is lifted 0.8 mm onto a 0.6 mm round raft 11.4 mm across (2 mm margin), 0.20 mm gap, 0.1 mm layers 0.5 to 1.2 mm; every raft clears the other parts by at least 2.18 mm. Sliced with positions kept: 8 h 5 min, 87.2 g (v1 7 h 55 min, 86.5 g), fits the bed. Built by tools/sleeve_bearing_rafts.py. Takes over from v1 in the app once the v1 print running now finishes.
+
 ## 1.5 · 1 Dec 2026
 - stage-blue-2st_v4 replaces v3. Both cores on the v3 print (1 Dec) came out with a plain round hole instead of the triangle drive hole (Justin, 1 Dec 10:25, photo). Cause: the PGC5MT mesh held a stray old sun gear (23.0 mm, round bore) on top of the tight sun (23.23 mm, triangle) plus a stray partial planet; the slicer merged them and filled the triangle. v4 removes both stray bodies; layout, settings, time and grams otherwise unchanged (11 h 36 min, 113.8 g).
 - The same clean PGC5MT replaces the copy in _all_parts and in all 7 dist module folders and their print zips. PGC5OT checked: one sun, triangle present.

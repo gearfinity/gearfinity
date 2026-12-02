@@ -1,6 +1,6 @@
 # Gearfinity print plates
 
-Version 1.5 · 1 Dec 2026 · changes are logged in PLATES.CHANGELOG.md
+Version 1.6 · 1 Dec 2026 · changes are logged in PLATES.CHANGELOG.md
 
 This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each plate prints, what changed in this round, the naming pattern, standards for new plates, and how plates connect to the inventory app.
 
@@ -8,6 +8,7 @@ This covers Justin's PrusaSlicer plates for the Elegoo Neptune 3 Pro: what each 
 
 1. **Print-test stage-blue-2st_v4.** It replaces v3, whose two cores printed without the triangle drive hole. Check both sun gears have the triangle, or tell me what printed wrong.
 2. **Nothing to decide on rafts.** The raft test settled them (results in RAFT_TEST.md): 0.6 mm raft, 0.20 mm gap, fine 0.1 mm layers. Every blue plate now uses that.
+3. **Judge the sleeve-bearing rafts on stage-grey-2st_v2.** Each PGSB62 sits on an 11.4 mm round raft with the pin settings. After the first print, say whether they came off clean and kept a good bottom.
 
 ## The plates
 
@@ -17,7 +18,7 @@ Production plates. All use the Neptune 3 Pro printer profile; the print settings
 |---|---|---|---|
 | stage-blue-2st_v4 | blue | 2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71 | clean PGC5MT cores (triangle drive hole) |
 | stage-blue-3st_v4 | blue | 1× PGC5OT, 2× DS5O, 1× PT, raft block of 20× PS54, raft block of 10× PL71 | pins on rafts |
-| stage-grey-2st_v1 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62 | no change needed |
+| stage-grey-2st_v2 | grey | 2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62, each sleeve bearing on its own round raft | test: sleeve bearings rafted with the pin settings |
 | crank-blue-kit_v3 | blue | PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71 | raft gap 0.20 mm |
 | crank-grey-1st_v3 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS | updated |
 | crank-grey-2st_v2 | grey | CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS | updated |
