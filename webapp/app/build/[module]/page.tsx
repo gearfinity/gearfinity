@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ConfiguratorShell from "@/components/ConfiguratorShell";
-import { config, MODULE_IDS } from "@/lib/config";
+import { config, isPreviewModule, MODULE_IDS } from "@/lib/config";
+import { PREVIEW_PART_NAMES } from "@/lib/preview-modules";
 import { partsCatalog } from "@/lib/parts-server";
 
 export function generateStaticParams() {
@@ -15,7 +16,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { module: id } = await params;
   const mod = config.modules[id];
-  return { title: mod ? mod.name : "Module" };
+  return {
+    title: mod ? mod.name : "Module",
+    // preview modules stay out of search engines
+    ...(isPreviewModule(id) ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function BuildPage({
@@ -25,5 +30,10 @@ export default async function BuildPage({
 }) {
   const { module: id } = await params;
   if (!config.modules[id]) notFound();
-  return <ConfiguratorShell moduleId={id} parts={partsCatalog()} />;
+  if (!isPreviewModule(id)) return <ConfiguratorShell moduleId={id} parts={partsCatalog()} />;
+  // provisional parts have no catalogue row yet: give them a name for the print-settings list
+  const parts = { ...partsCatalog() };
+  for (const [pid, name] of Object.entries(PREVIEW_PART_NAMES))
+    if (!parts[pid]) parts[pid] = { name, notes: "" };
+  return <ConfiguratorShell moduleId={id} parts={parts} preview />;
 }

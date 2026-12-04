@@ -1,6 +1,7 @@
 // Typed access to the Gearfinity configuration model (modules.config.json,
 // synced from the repo root by scripts/sync-data.mjs).
 import rawConfig from "@/data/modules.config.json";
+import { PREVIEW_MODULES, PREVIEW_PART_COLORS } from "./preview-modules";
 
 export interface Slot {
   recommended: string;
@@ -20,6 +21,9 @@ export interface Variant {
   slot_overrides?: Record<string, string>;
   cover: string | null;
   cover_qty?: number;
+  /** slots only this variant has, or its own version of a shared slot
+   *  (a different quantity or colour split) */
+  slots?: Record<string, Slot>;
 }
 
 export interface ModuleDef {
@@ -48,9 +52,23 @@ export interface GfConfig {
   modules: Record<string, ModuleDef>;
 }
 
-export const config = rawConfig as unknown as GfConfig;
+const base = rawConfig as unknown as GfConfig;
 
-export const MODULE_IDS = Object.keys(config.modules);
+/** modules open for review at /build/<id> but not listed anywhere (lib/preview-modules.ts) */
+export const PREVIEW_MODULE_IDS = Object.keys(PREVIEW_MODULES).filter((id) => !base.modules[id]);
+export function isPreviewModule(id: string): boolean {
+  return PREVIEW_MODULE_IDS.includes(id);
+}
+
+// a module already in modules.config.json always wins over a preview of the same id
+export const config: GfConfig = {
+  ...base,
+  part_colors: { ...PREVIEW_PART_COLORS, ...(base.part_colors ?? {}) },
+  modules: { ...PREVIEW_MODULES, ...base.modules },
+};
+
+/** every module with a /build page, published first */
+export const MODULE_IDS = [...Object.keys(base.modules), ...PREVIEW_MODULE_IDS];
 
 export function moduleDef(id: string): ModuleDef | undefined {
   return config.modules[id];
@@ -91,6 +109,13 @@ export function slotRows(moduleId: string, variantName: string) {
   for (const [name, base] of Object.entries(mod.shared_slots ?? {})) {
     const slot = overrides[name] ? { ...base, recommended: overrides[name] } : base;
     rows.push({ name, slot, qty: slot.qty ?? 1 });
+  }
+  // the variant's own slots: replace a shared slot of the same name in place, else add
+  for (const [name, slot] of Object.entries(v.slots ?? {})) {
+    const row = { name, slot, qty: slot.qty ?? 1 };
+    const at = rows.findIndex((r) => r.name === name);
+    if (at >= 0) rows[at] = row;
+    else rows.push(row);
   }
   return rows;
 }

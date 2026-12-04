@@ -68,9 +68,12 @@ export interface PartInfo {
 export default function ConfiguratorShell({
   moduleId,
   parts = {},
+  preview = false,
 }: {
   moduleId: string;
   parts?: Record<string, PartInfo>;
+  /** unlisted preview module: no print bundle yet, and say so */
+  preview?: boolean;
 }) {
   const mod = moduleDef(moduleId)!;
   const variantNames = Object.keys(mod.variants);
@@ -395,6 +398,12 @@ export default function ConfiguratorShell({
     <div className="flex flex-col md:h-[calc(100dvh-3.25rem)] md:flex-row">
       {/* sidebar: below the viewer on mobile, fixed column on md+ */}
       <aside className="order-2 w-full shrink-0 border-t border-zinc-800 bg-zinc-950 p-4 text-sm md:order-1 md:w-80 md:overflow-y-auto md:border-r md:border-t-0">
+        {preview && (
+          <p className="mb-3 rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-xs leading-snug text-amber-200">
+            Preview. This module is not published: part numbers marked new are
+            provisional and there are no print files yet.
+          </p>
+        )}
         <h2 className="section-h">Variant</h2>
         <select
           className="input w-full"
@@ -410,12 +419,14 @@ export default function ConfiguratorShell({
         </select>
 
         <div className="mt-3 flex gap-2">
-          <a
-            href={bundleUrl(moduleId, variant)}
-            className="flex-1 rounded-lg bg-[#4659BD] px-3 py-2 text-center text-sm font-medium text-white transition hover:bg-[#5a6fd6]"
-          >
-            ⬇ Download print files
-          </a>
+          {!preview && (
+            <a
+              href={bundleUrl(moduleId, variant)}
+              className="flex-1 rounded-lg bg-[#4659BD] px-3 py-2 text-center text-sm font-medium text-white transition hover:bg-[#5a6fd6]"
+            >
+              ⬇ Download print files
+            </a>
+          )}
           <button
             className="btn shrink-0"
             title="copy a shareable link to this configuration"
@@ -432,10 +443,12 @@ export default function ConfiguratorShell({
             {copied ? "✓ copied" : "🔗 share"}
           </button>
         </div>
-        <p className="mt-1.5 text-[0.7rem] leading-snug text-zinc-500">
-          Zip of every STL for the recommended {variant} build, already in
-          print orientation.
-        </p>
+        {!preview && (
+          <p className="mt-1.5 text-[0.7rem] leading-snug text-zinc-500">
+            Zip of every STL for the recommended {variant} build, already in
+            print orientation.
+          </p>
+        )}
 
         <h2 className="section-h">Stages</h2>
         {v.stages.map((style, i) => (

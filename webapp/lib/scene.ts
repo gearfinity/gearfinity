@@ -2,6 +2,7 @@
 // (see docs/ASSEMBLY_TO_WEB.md for the schema and conventions).
 
 import type { StageRates, Teeth } from "./gear-train";
+import { isPreviewModule } from "./config";
 
 export type Role = "sun" | "planet" | "ring" | "carrier" | "static";
 
@@ -37,7 +38,9 @@ export interface SceneData {
 }
 
 export function sceneUrl(moduleId: string, variant: string): string {
-  return `/scenes/cfg_${moduleId}_${variant}.json`;
+  // preview modules keep their scenes outside the pipeline-synced folder
+  const dir = isPreviewModule(moduleId) ? "/preview/scenes" : "/scenes";
+  return `${dir}/cfg_${moduleId}_${variant}.json`;
 }
 
 export async function fetchScene(
