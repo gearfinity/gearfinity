@@ -180,16 +180,16 @@ function mateMatrix(target: WorldConn, incoming: ConnectorDef, angle: number, se
 }
 
 // ---- pin patterns: every way one point set lands on another ----
-interface Fit {
+interface PatternFit {
   angle: number;
   tx: number;
   ty: number;
   count: number;
 }
-const fitCache = new Map<string, Fit[]>();
+const fitCache = new Map<string, PatternFit[]>();
 
-function patternFits(a2: number[][], b2: number[][]): Fit[] {
-  const fits: Fit[] = [];
+function patternFits(a2: number[][], b2: number[][]): PatternFit[] {
+  const fits: PatternFit[] = [];
   const nA = a2.length, nB = b2.length;
   const need = Math.max(2, Math.min(3, nA, nB));
   for (let i = 0; i < nB; i++) {
@@ -298,6 +298,31 @@ export interface MatePair {
 
 export const connKey = (uid: number, id: string) => `${uid}:${id}`;
 
+/** Do these two world connectors sit on each other? The pair, or null. */
+function matePair(a: WorldConn, b: WorldConn, types: Record<string, ConnectorType>): MatePair | null {
+  if (a.def.type !== b.def.type || !canMate(a.def, b.def)) return null;
+  if (a.axis.dot(b.axis) > OPPOSED) return null;
+  if (a.def.gender === "neutral") {
+    if (!a.points || !b.points) return null;
+    const met: THREE.Vector3[] = [];
+    for (const p of a.points) {
+      for (const q of b.points) {
+        if (p.distanceToSquared(q) < POINT_TOL * POINT_TOL) {
+          met.push(p);
+          break;
+        }
+      }
+    }
+    return met.length >= 2 ? { a, b, points: met } : null;
+  }
+  const male = a.def.gender === "male" ? a : b;
+  const female = a.def.gender === "male" ? b : a;
+  const tip = male.def.stop === "tip";
+  const play = tip ? (types[a.def.type]?.tipPlay ?? 0) : 0;
+  const seat = female.pos.clone().addScaledVector(female.axis, play);
+  return male.pos.distanceTo(seat) <= (tip ? TIP_TOL : POS_TOL) ? { a: male, b: female } : null;
+}
+
 /** Find every pair of connectors that sit on each other, wherever the parts came from. */
 export function findMates(placed: Placed[], types: Record<string, ConnectorType>): { pairs: MatePair[]; used: Set<string> } {
   const all = placed.map((p) => worldConnectors(p));
@@ -307,36 +332,11 @@ export function findMates(placed: Placed[], types: Record<string, ConnectorType>
     for (let j = i + 1; j < all.length; j++) {
       for (const a of all[i]) {
         for (const b of all[j]) {
-          if (a.def.type !== b.def.type || !canMate(a.def, b.def)) continue;
-          if (a.axis.dot(b.axis) > OPPOSED) continue;
-          if (a.def.gender === "neutral") {
-            if (!a.points || !b.points) continue;
-            const met: THREE.Vector3[] = [];
-            for (const p of a.points) {
-              for (const q of b.points) {
-                if (p.distanceToSquared(q) < POINT_TOL * POINT_TOL) {
-                  met.push(p);
-                  break;
-                }
-              }
-            }
-            if (met.length >= 2) {
-              pairs.push({ a, b, points: met });
-              used.add(connKey(a.owner, a.def.id));
-              used.add(connKey(b.owner, b.def.id));
-            }
-            continue;
-          }
-          const male = a.def.gender === "male" ? a : b;
-          const female = a.def.gender === "male" ? b : a;
-          const tip = male.def.stop === "tip";
-          const play = tip ? (types[a.def.type]?.tipPlay ?? 0) : 0;
-          const seat = female.pos.clone().addScaledVector(female.axis, play);
-          if (male.pos.distanceTo(seat) <= (tip ? TIP_TOL : POS_TOL)) {
-            pairs.push({ a: male, b: female });
-            used.add(connKey(a.owner, a.def.id));
-            used.add(connKey(b.owner, b.def.id));
-          }
+          const m = matePair(a, b, types);
+          if (!m) continue;
+          pairs.push(m);
+          used.add(connKey(a.owner, a.def.id));
+          used.add(connKey(b.owner, b.def.id));
         }
       }
     }
@@ -363,6 +363,22 @@ export function findMates(placed: Placed[], types: Record<string, ConnectorType>
     }
   }
   return { pairs, used };
+}
+
+/** Mates between two sets of parts only (not within either). Same pair rules as findMates;
+ *  `a` is taken to come first in the build, as findMates would order the pair. */
+export function crossMates(a: Placed[], b: Placed[], types: Record<string, ConnectorType>): number {
+  const wa = a.map((p) => worldConnectors(p));
+  const wb = b.map((p) => worldConnectors(p));
+  let n = 0;
+  for (const ca of wa) {
+    for (const cb of wb) {
+      for (const x of ca) {
+        for (const y of cb) if (matePair(x, y, types)) n++;
+      }
+    }
+  }
+  return n;
 }
 
 /**
@@ -560,4 +576,59 @@ export function matrixFromRowMajor(a: number[]): THREE.Matrix4 {
   const m = new THREE.Matrix4();
   m.set(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]);
   return m;
+}
+
+// ---- where a click on a marker puts the item ----
+export interface Fit {
+  /** index into the candidate's conns */
+  which: number;
+  /** index into optionsFor(cand, which) */
+  rot: number;
+  /** item frame -> build frame */
+  frame: THREE.Matrix4;
+  /** connectors joined between the item and the build */
+  score: number;
+  /** each item part's final matrix (part frame -> build frame), in item order, after its spin settles */
+  matrices: THREE.Matrix4[];
+}
+
+/** The parts the item becomes at `frame`: uids and groups stand in for the real ones
+ *  (an item that is being moved keeps its own). */
+export function itemAt(item: PendingItem, frame: THREE.Matrix4, uids?: number[], group: number | null = -1): Placed[] {
+  return item.parts.map((p, k) => ({
+    uid: p.uid ?? uids?.[k] ?? -1 - k,
+    partId: p.partId,
+    file: p.file,
+    matrix: frame.clone().multiply(p.local),
+    group: p.uid !== undefined ? (p.group ?? null) : item.parts.length > 1 ? group : null,
+    groupName: p.uid !== undefined ? p.groupName : item.groupName,
+    connectors: p.connectors,
+    custom: p.custom,
+    spin: p.spin,
+  }));
+}
+
+/** The fit a click on this candidate gives: of up to `limit` (12) options, the one that
+ *  joins the most connectors between the incoming item and the build. */
+export function bestFit(
+  cur: Placed[],
+  item: PendingItem,
+  cand: Candidate,
+  types: Record<string, ConnectorType>,
+  limit = 12,
+): Fit | null {
+  let best: Fit | null = null;
+  let tried = 0;
+  for (let which = 0; which < cand.conns.length && tried < limit; which++) {
+    const opts = optionsFor(cand, which, item, types);
+    for (let rot = 0; rot < opts.length && tried < limit; rot++, tried++) {
+      const made = itemAt(item, opts[rot]);
+      const mine = new Set(made.map((m) => m.uid));
+      const next = settleSpin([...cur, ...made], mine);
+      const inc = next.filter((m) => mine.has(m.uid));
+      const score = crossMates(next.filter((m) => !mine.has(m.uid)), inc, types);
+      if (!best || score > best.score) best = { which, rot, frame: opts[rot], score, matrices: inc.map((m) => m.matrix) };
+    }
+  }
+  return best;
 }

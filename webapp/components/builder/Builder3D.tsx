@@ -1,0 +1,1231 @@
+"use client";
+// Free-form 3D build tool. Pick a part or a ready-made group in the tray; every
+// free connector in the build that it fits lights up; click one and the part
+// snaps there. Parts that run into each other turn red. All joining rules live
+// in lib/build3d (connectors) and lib/collide (intersection check); the scene is
+// BuildScene.ts and the panels are their own files; this file holds the state.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import {
+  bestFit,
+  candidates,
+  closestTo,
+  connKey,
+  familyOf,
+  findMates,
+  makeItem,
+  mateOptions,
+  matchingConnector,
+  matrixFromRowMajor,
+  missingPins,
+  optionsFor,
+  settleSpin,
+  worldConnectors,
+  type ConnectorDef,
+  type ConnectorType,
+  type CustomShaft,
+  type Fit,
+  type ModuleDef,
+  type PendingItem,
+  type PendingPart,
+  type Placed,
+} from "@/lib/build3d";
+import { findCollisions, type Body } from "@/lib/collide";
+import { lengthLimits, SHAFT_TEMPLATES, shaftFileName } from "@/lib/shaft";
+import { downloadBlob, writeStl } from "@/lib/stl";
+import {
+  allKeys,
+  clickTarget,
+  dissolve,
+  emptyTree,
+  exactAsm,
+  groupSelection,
+  insertTemplate,
+  leaves,
+  moveInto,
+  pathOf,
+  reconcile,
+  rename,
+  visibleRows,
+  type BuildTree as Tree,
+  type Child,
+  type Row,
+} from "@/lib/tree";
+import { makeZip } from "@/lib/zip";
+import { BuildScene, type Look } from "./BuildScene";
+import { geoKey, loadGeometry, loadSoup, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
+import { BuildTree, type RowAction, type SelectMode } from "./BuildTree";
+import { PartsPanel } from "./PartsPanel";
+import { SelectionPanel } from "./SelectionPanel";
+import { makeTestHook } from "./testHook";
+import { Tray } from "./Tray";
+import { btn, btnMain, type Adjust, type Pending, type TrayPart } from "./types";
+import { MARKER_COLOR } from "./BuildScene";
+
+export type { TrayPart } from "./types";
+export type { Look } from "./BuildScene";
+
+interface Props {
+  parts: Record<string, TrayPart>;
+  types: Record<string, ConnectorType>;
+  modules: ModuleDef[];
+  groups: string[];
+}
+
+let nextUid = 1;
+let nextGroup = 1;
+
+/** On touch there is no hover: the first tap on a marker previews, a second tap places.
+ *  Pins (which place again and again) keep one tap. */
+const TOUCH_PREVIEW = true;
+
+/** a marker the pointer is over (or a tap previewed), tied to what was showing then */
+interface MarkerHover {
+  key: unknown;
+  i: number;
+  /** set by a tap: the preview stays until the next tap */
+  armed: boolean;
+  /** pointer inside the view, CSS px, for the marker label */
+  x: number;
+  y: number;
+  w?: number;
+}
+
+export default function Builder3D({ parts, types, modules, groups }: Props) {
+  const holder = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<BuildScene | null>(null);
+  const [placed, setPlaced] = useState<Placed[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [adjust, setAdjust] = useState<Adjust | null>(null);
+  const [colliding, setColliding] = useState<[number, number][]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState("Groups");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [look, setLook] = useState<Record<number, Look>>({});
+  /** set the look of these parts; "solid" just drops the entry */
+  const applyLook = (uids: number[], lk: Look) =>
+    setLook((cur) => {
+      const next = { ...cur };
+      for (const u of uids) {
+        if (lk === "solid") delete next[u];
+        else next[u] = lk;
+      }
+      return next;
+    });
+  /** the shared look of these parts, or null when they differ */
+  const lookOf = (uids: number[]): Look | null => {
+    const set = new Set(uids.map((u) => look[u] ?? "solid"));
+    return set.size === 1 ? [...set][0] : null;
+  };
+  const loaded = useRef(new Map<string, Loaded>());
+  const [geoTick, bump] = useState(0);
+  const placedRef = useRef(placed);
+
+  // ---- assembly tree: hierarchy only, beside the flat parts (lib/tree)
+  const [treeState, setTreeState] = useState<Tree>(emptyTree);
+  const treeRef = useRef(treeState);
+  const pendingRef = useRef(pending);
+  // handlers and the per-frame hover read the latest state through these
+  useLayoutEffect(() => {
+    placedRef.current = placed;
+    pendingRef.current = pending;
+    treeRef.current = treeState;
+  });
+  const tree = useMemo(() => reconcile(treeState, placed.map((p) => p.uid)), [treeState, placed]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [listView, setListView] = useState<"tree" | "totals">("tree");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [scrollTick, setScrollTick] = useState(0);
+  const lastRowKey = useRef<string | null>(null);
+  /** uids in the build, counting parts lifted out while they are being moved */
+  const liveUids = () => [...placedRef.current.map((p) => p.uid), ...(pendingRef.current?.stash?.map((p) => p.uid) ?? [])];
+  const updateTree = (fn: (t: Tree) => Tree): Tree => {
+    const nt = fn(reconcile(treeRef.current, liveUids()));
+    treeRef.current = nt;
+    setTreeState(nt);
+    return nt;
+  };
+  const openKeys = (keys: string[]) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      for (const k of keys) next.add(k);
+      return next;
+    });
+  /** a ready-made group becomes an assembly, open, at the top level */
+  const addAssembly = (uids: number[], name: string, src?: string) => {
+    const nt = updateTree((t) => insertTemplate(t, uids.map((_, k) => k + 1), uids, name, src));
+    const last = nt.root[nt.root.length - 1];
+    if (last && "asm" in last) openKeys([`a:${last.asm}`]);
+  };
+
+  // ---- hover: parts lit from the list or the view, and the marker under the pointer
+  const [hoverState, setHoverState] = useState<{ on: Placed[]; uids: number[]; row: string | null }>({ on: [], uids: [], row: null });
+  const hover = useMemo(() => (hoverState.on === placed ? hoverState.uids : []), [hoverState, placed]);
+  const hoverRow = hoverState.on === placed ? hoverState.row : null;
+  const setHover = (uids: number[] | null, row: string | null = null) =>
+    setHoverState((cur) => {
+      const u = uids ?? [];
+      if (cur.on === placedRef.current && cur.row === row && cur.uids.length === u.length && cur.uids.every((x, i) => x === u[i])) return cur;
+      return { on: placedRef.current, uids: u, row };
+    });
+  const [mh, setMh] = useState<MarkerHover | null>(null);
+
+  const mates = useMemo(() => findMates(placed, types), [placed, types]);
+
+  // ---- scene lifetime
+  useEffect(() => {
+    const s = new BuildScene(holder.current!);
+    sceneRef.current = s;
+    return () => {
+      s.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  // ---- keep meshes in step with the build
+  const fitNext = useRef(true);
+  useEffect(() => {
+    let alive = true;
+    const s = sceneRef.current;
+    if (!s) return;
+    s.removeMissing(new Set(placed.map((p) => p.uid)));
+    Promise.all(
+      placed.map(async (p) => {
+        const key = geoKey(p);
+        let l = loaded.current.get(key);
+        if (!l) {
+          l = await loadGeometry(p);
+          loaded.current.set(key, l);
+        }
+        return [p, l] as const;
+      }),
+    )
+      .then((list) => {
+        if (!alive || !sceneRef.current) return;
+        for (const [p, l] of list) s.setPart(p, l, parts[p.partId]?.color ?? "#9ea2aa");
+        s.setFloor(list.reduce((z, [p, l]) => Math.min(z, l.solid.box.clone().applyMatrix4(p.matrix).min.z), Infinity));
+        if (fitNext.current && list.length) {
+          fitNext.current = false;
+          s.fit();
+        }
+        bump((n) => n + 1);
+      })
+      .catch(() => alive && setNotice("A part file could not be loaded."));
+    return () => {
+      alive = false;
+    };
+  }, [placed, parts]);
+
+  // ---- collision check, only for what changed
+  const lastPose = useRef(new Map<number, string>());
+  const hitPairs = useRef(new Map<string, [number, number]>());
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      const bodies: Body[] = [];
+      for (const p of placed) {
+        const l = await loadGeometry(p);
+        bodies.push({ part: p, solid: l.solid });
+      }
+      if (!alive) return;
+      const pose = new Map<number, string>();
+      const changed = new Set<number>();
+      for (const p of placed) {
+        const sig = geoKey(p) + "|" + p.matrix.elements.map((e) => e.toFixed(3)).join(",");
+        pose.set(p.uid, sig);
+        if (lastPose.current.get(p.uid) !== sig) changed.add(p.uid);
+      }
+      for (const [k, [a, b]] of hitPairs.current) {
+        if (!pose.has(a) || !pose.has(b) || changed.has(a) || changed.has(b)) hitPairs.current.delete(k);
+      }
+      lastPose.current = pose;
+      if (changed.size) {
+        setChecking(true);
+        await new Promise((r) => setTimeout(r, 0));
+        if (!alive) return;
+        const loose = new Set(placed.filter((p) => p.custom || p.modified).map((p) => p.uid));
+        for (const [a, b] of findCollisions(bodies, types, changed, loose)) hitPairs.current.set(`${a}-${b}`, [a, b]);
+      }
+      if (!alive) return;
+      setChecking(false);
+      setColliding([...hitPairs.current.values()]);
+    };
+    run().catch(() => setChecking(false));
+    return () => {
+      alive = false;
+    };
+  }, [placed, types]);
+
+  const collidingSet = useMemo(() => new Set(colliding.flat()), [colliding]);
+
+  useEffect(() => {
+    sceneRef.current?.paint(new Set(selected), collidingSet, look, new Set(hover));
+  });
+
+  // ---- markers
+  const markerList = useMemo((): { pos: THREE.Vector3; type: string; label?: string }[] => {
+    if (pending) return pending.cands.map((c) => ({ pos: c.target.pos, type: c.target.def.type }));
+    if (showAll) {
+      const kind = (g: string, t: string) => (t.endsWith("pattern") ? "" : g === "female" ? " socket" : g === "male" ? " end" : "");
+      return placed.flatMap((p) =>
+        worldConnectors(p)
+          .filter((w) => !mates.used.has(connKey(w.owner, w.def.id)))
+          .map((w) => ({ pos: w.pos, type: w.def.type, label: `${types[w.def.type]?.name ?? w.def.type}${kind(w.def.gender, w.def.type)} on ${p.partId}` })),
+      );
+    }
+    return [];
+  }, [pending, showAll, placed, mates, types]);
+  /** the marker under the pointer now, if it still belongs to what is showing */
+  const markerKey = pending ?? markerList;
+  const hoverMarker = mh && mh.key === markerKey && mh.i < markerList.length ? mh.i : null;
+  const armed = hoverMarker !== null && !!mh?.armed;
+  useEffect(() => {
+    sceneRef.current?.setMarkers(markerList);
+  }, [markerList]);
+
+  // ---- where a click on a marker puts the item: worked out once per marker, shared by hover and click
+  const fitCache = useRef<{ pending: Pending | null; placed: Placed[]; fits: Map<number, Fit | null> }>({ pending: null, placed: [], fits: new Map() });
+  const fitFor = (i: number): Fit | null => {
+    const p = pendingRef.current;
+    const cur = placedRef.current;
+    const c = fitCache.current;
+    if (c.pending !== p || c.placed !== cur) fitCache.current = { pending: p, placed: cur, fits: new Map() };
+    const fits = fitCache.current.fits;
+    if (!p || !p.cands[i]) return null;
+    if (!fits.has(i)) fits.set(i, bestFit(cur, p.item, p.cands[i], types));
+    return fits.get(i)!;
+  };
+
+  // ---- the ghost: a see-through copy of the item exactly where a click would put it
+  const previewRef = useRef<{ partId: string; m: number[] }[] | null>(null);
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.setActiveMarker(hoverMarker);
+    const fit = pending && hoverMarker !== null ? fitFor(hoverMarker) : null;
+    if (!pending || !fit) {
+      s.setPreview(null);
+      previewRef.current = null;
+      return;
+    }
+    const items: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; color: string }[] = [];
+    pending.item.parts.forEach((p, k) => {
+      const l = loaded.current.get(geoKey(p));
+      // still loading: skipped now, drawn when it arrives (the load bumps a render)
+      if (l) items.push({ geometry: l.geometry, matrix: fit.matrices[k], color: parts[p.partId]?.color ?? "#9ea2aa" });
+    });
+    s.setPreview(items);
+    previewRef.current = pending.item.parts.map((p, k) => ({ partId: p.partId, m: fit.matrices[k].elements.map((e) => Math.round(e * 1000) / 1000) }));
+  });
+  void geoTick;
+
+  /** fetch the item's geometry now, so the ghost can show on the first hover */
+  const preload = (ps: { file: string; custom?: CustomShaft }[]) => {
+    for (const p of ps) {
+      const key = geoKey(p);
+      if (loaded.current.has(key)) continue;
+      loadGeometry(p)
+        .then((l) => {
+          loaded.current.set(key, l);
+          bump((n) => n + 1);
+        })
+        .catch(() => {});
+    }
+  };
+
+  // ---- placing
+  const partOf = useCallback(
+    (id: string): PendingPart | null => {
+      const p = parts[id];
+      if (!p?.file) return null;
+      return { partId: id, file: p.file, local: new THREE.Matrix4(), connectors: p.connectors };
+    },
+    [parts],
+  );
+
+  const place = useCallback((item: PendingItem, frame: THREE.Matrix4, reuse?: number[]): Placed[] => {
+    const group = item.parts.length > 1 ? nextGroup++ : null;
+    return item.parts.map((p, i) => ({
+      uid: p.uid ?? reuse?.[i] ?? nextUid++,
+      partId: p.partId,
+      file: p.file,
+      matrix: frame.clone().multiply(p.local),
+      group: p.uid !== undefined ? (p.group ?? null) : group,
+      groupName: p.uid !== undefined ? p.groupName : item.groupName,
+      connectors: p.connectors,
+      custom: p.custom,
+      spin: p.spin,
+    }));
+  }, []);
+
+  const begin = useCallback(
+    (item: PendingItem, sticky = false, src?: string) => {
+      setAdjust(null);
+      setNotice(null);
+      preload(item.parts);
+      const cur = placedRef.current;
+      if (!cur.length) {
+        // first part: rest it on the ground plane, centred on the origin
+        const box = new THREE.Box3();
+        for (const p of item.parts) {
+          const bb = parts[p.partId]?.bbox;
+          if (bb) box.union(new THREE.Box3(new THREE.Vector3(...bb[0]), new THREE.Vector3(...bb[1])).applyMatrix4(p.local));
+        }
+        const frame = new THREE.Matrix4();
+        if (!box.isEmpty()) frame.makeTranslation(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, -box.min.z);
+        const made = place(item, frame);
+        if (made.length > 1) addAssembly(made.map((m) => m.uid), item.groupName ?? item.label, src);
+        fitNext.current = true;
+        setPlaced(made);
+        setSelected(made.map((m) => m.uid));
+        setPending(null);
+        return;
+      }
+      if (!item.conns.length) {
+        setNotice("No connectors were found on this part yet, so it cannot be attached.");
+        setPending(null);
+        return;
+      }
+      const cands = candidates(cur, findMates(cur, types).used, item, types);
+      if (!cands.length) {
+        setNotice(`Nothing free in the build fits ${item.label}.`);
+        setPending(null);
+        return;
+      }
+      setSelected([]);
+      setPending({ item, cands, sticky, src });
+    },
+    [place, types, parts], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const pickTray = (id: string) => {
+    const p = partOf(id);
+    if (!p) return;
+    const pin = p.connectors.length > 0 && p.connectors.every((c) => c.type.startsWith("pin-") && c.gender === "male");
+    begin(makeItem(id, [p], types), pin);
+  };
+
+  const pickModule = (m: ModuleDef) => {
+    const ps: PendingPart[] = [];
+    for (const mp of m.parts) {
+      const p = partOf(mp.part);
+      if (!p) continue;
+      const local = matrixFromRowMajor(mp.matrix);
+      const inv = local.clone().invert();
+      ps.push({
+        ...p,
+        local,
+        spin: mp.spin && {
+          key: mp.spin.key,
+          origin: new THREE.Vector3(...mp.spin.origin).applyMatrix4(inv),
+          dir: new THREE.Vector3(...mp.spin.dir).transformDirection(inv),
+        },
+      });
+    }
+    if (ps.length) begin(makeItem(m.name, ps, types, m.name), false, m.id);
+  };
+
+  const clickMarker = (i: number) => {
+    if (!pending) return;
+    const cand = pending.cands[i];
+    // the fit that joins the most connectors (a shaft that also lands in its socket beats a
+    // bare face-to-face fit), the same one the ghost showed; Rotate and Other connector step through the rest
+    const fit = fitFor(i);
+    if (!fit) return;
+    const cur = placedRef.current;
+    const fresh = pending.item.parts[0].uid === undefined;
+    const uids = pending.item.parts.map((q) => q.uid ?? nextUid++);
+    const item = { ...pending.item, parts: pending.item.parts.map((q, k) => ({ ...q, uid: uids[k] })) };
+    const group = pending.item.parts.length > 1 && fresh ? nextGroup++ : null;
+    const made0 = place(item, fit.frame).map((m, k) =>
+      pending.item.parts[k].uid === undefined ? { ...m, group, groupName: pending.item.groupName } : m,
+    );
+    const next = settleSpin([...cur, ...made0], new Set(uids));
+    const made = next.filter((m) => uids.includes(m.uid));
+    if (fresh && uids.length > 1) addAssembly(uids, pending.item.groupName ?? pending.item.label, pending.src);
+    setMh(null);
+    setPlaced(next);
+    setSelected(made.map((m) => m.uid));
+    setAdjust({ target: cand.target, cand, item: pending.item, which: fit.which, rot: fit.rot, uids });
+    if (pending.sticky && !pending.stash) {
+      const again = makeItem(pending.item.label, pending.item.parts, types, pending.item.groupName);
+      const cands = candidates(next, findMates(next, types).used, again, types);
+      setPending(cands.length ? { item: again, cands, sticky: true, src: pending.src } : null);
+    } else {
+      setPending(null);
+    }
+  };
+
+  const reAdjust = (which: number, rot: number) => {
+    if (!adjust) return;
+    const opts = optionsFor(adjust.cand, which, adjust.item, types);
+    if (!opts.length) return;
+    const frame = opts[rot % opts.length];
+    const moved = place(
+      { ...adjust.item, parts: adjust.item.parts.map((p, i) => ({ ...p, uid: adjust.uids[i] })) },
+      frame,
+    );
+    const byUid = new Map(moved.map((m) => [m.uid, m]));
+    setPlaced((cur) =>
+      settleSpin(
+        cur.map((p) => (byUid.has(p.uid) ? { ...p, matrix: byUid.get(p.uid)!.matrix } : p)),
+        new Set(adjust.uids),
+      ),
+    );
+    setAdjust({ ...adjust, which: which % adjust.cand.conns.length, rot: rot % opts.length });
+  };
+
+  const adjustInfo = useMemo(() => {
+    if (!adjust) return null;
+    const opts = optionsFor(adjust.cand, adjust.which, adjust.item, types);
+    return { turns: opts.length, ends: adjust.cand.conns.length };
+  }, [adjust, types]);
+
+  // ---- selection helpers
+  const selParts = useMemo(() => placed.filter((p) => selected.includes(p.uid)), [placed, selected]);
+  const single = selParts.length === 1 ? selParts[0] : null;
+
+  const clickPart = (uid: number, toggle = false) => {
+    const p = placedRef.current.find((x) => x.uid === uid);
+    if (!p) return;
+    setAdjust((a) => (a && a.uids.includes(uid) ? a : null));
+    // drill-down: the outermost assembly, then one level inward per click, then the part alone
+    if (toggle) setSelected((cur) => (cur.includes(uid) ? cur.filter((u) => u !== uid) : [...cur, uid]));
+    else setSelected((cur) => clickTarget(tree, uid, cur));
+    setScrollTick((n) => n + 1);
+  };
+
+  const remove = () => {
+    if (!selected.length) return;
+    setPlaced((cur) => cur.filter((p) => !selected.includes(p.uid)));
+    setSelected([]);
+    setAdjust(null);
+  };
+
+  const startMove = () => {
+    if (!selParts.length) return;
+    const rest = placed.filter((p) => !selected.includes(p.uid));
+    if (!rest.length) {
+      setNotice("There is nothing else in the build to attach this to.");
+      return;
+    }
+    const inv = selParts[0].matrix.clone().invert();
+    const asm = exactAsm(tree, selected);
+    preload(selParts);
+    const item = makeItem(
+      selParts.length > 1 ? (asm ? tree.asms[asm].name : (selParts[0].groupName ?? "group")) : selParts[0].partId,
+      selParts.map((p) => ({
+        partId: p.partId,
+        file: p.file,
+        local: inv.clone().multiply(p.matrix),
+        connectors: p.connectors,
+        custom: p.custom,
+        spin: p.spin,
+        uid: p.uid,
+        group: p.group,
+        groupName: p.groupName,
+      })),
+      types,
+    );
+    const cands = candidates(rest, findMates(rest, types).used, item, types);
+    if (!cands.length) {
+      setNotice("Nothing free in the build fits this selection.");
+      return;
+    }
+    setAdjust(null);
+    setPlaced(rest);
+    setPending({ item, cands, stash: selParts, sticky: false });
+    setSelected([]);
+  };
+
+  const cancelPending = useCallback(() => {
+    const p = pendingRef.current;
+    if (!p) return;
+    if (p.stash) {
+      const back = p.stash;
+      setPlaced((cur) => [...cur.filter((c) => !back.some((b) => b.uid === c.uid)), ...back]);
+    }
+    setMh(null);
+    setPending(null);
+  }, []);
+
+  // ---- swap a part for another of its family
+  const swapChoices = useMemo(() => {
+    if (!single) return [];
+    const fam = familyOf(single.partId);
+    return Object.values(parts)
+      .filter((p) => p.file && p.id !== single.partId && familyOf(p.id) === fam)
+      .map((p) => p.id)
+      .sort();
+  }, [single, parts]);
+
+  const reseat = (old: Placed, nextId: string, nextConns: ConnectorDef[], centre?: [THREE.Vector3, THREE.Vector3]): THREE.Matrix4 => {
+    // keep the part on the connector it is joined by
+    const mine = mates.pairs.filter((m) => m.a.owner === old.uid || m.b.owner === old.uid);
+    mine.sort((x, y) => Number(y.a.def.stop === "flange") - Number(x.a.def.stop === "flange"));
+    for (const m of mine) {
+      const me = m.a.owner === old.uid ? m.a : m.b;
+      const other = m.a.owner === old.uid ? m.b : m.a;
+      const nd = matchingConnector(me.def, nextConns, old.connectors);
+      if (!nd) continue;
+      const opts = mateOptions(other, nd, types, `${other.partId}:${other.def.id}|${nextId}:${nd.id}`);
+      const best = closestTo(opts, old.matrix);
+      if (best) return best;
+    }
+    if (centre) {
+      const shift = centre[0].clone().sub(centre[1]);
+      return old.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(shift.x, shift.y, shift.z));
+    }
+    return old.matrix.clone();
+  };
+
+  const swapTo = (id: string) => {
+    if (!single) return;
+    const np = parts[id];
+    if (!np?.file) return;
+    const mid = (b: number[][]) => new THREE.Vector3((b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2);
+    const centre: [THREE.Vector3, THREE.Vector3] = [mid(parts[single.partId]?.bbox ?? np.bbox), mid(np.bbox)];
+    const matrix = reseat(single, id, np.connectors, centre);
+    setPlaced((cur) =>
+      cur.map((p) =>
+        p.uid === single.uid
+          ? { ...p, partId: id, file: np.file!, connectors: np.connectors, custom: undefined, matrix, modified: true }
+          : p,
+      ),
+    );
+    setAdjust(null);
+  };
+
+  // ---- custom-length shaft
+  const template = single ? SHAFT_TEMPLATES.find((t) => t.baseId === (single.custom?.baseId ?? single.partId)) : undefined;
+  const limits = template ? lengthLimits(template, template.options[0]) : null;
+  const [lenText, setLenText] = useState("");
+  useEffect(() => {
+    setLenText(single && template ? String(single.custom?.length ?? template.length) : "");
+  }, [single?.uid, single?.custom?.length, template]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applyLength = async (value: number) => {
+    if (!single || !template || !limits) return;
+    const length = Math.round(Math.min(limits[1], Math.max(limits[0], value)) * 10) / 10;
+    const base = parts[template.baseId];
+    if (!base) return;
+    setBusy(true);
+    try {
+      const soup = await loadSoup(template.url);
+      const custom: CustomShaft | undefined =
+        Math.abs(length - template.length) < 0.01
+          ? undefined
+          : { kind: template.kind, baseId: template.baseId, optionId: template.options[0].id, length };
+      const conns = custom ? stretchConnectors(base.connectors, custom, soup) : base.connectors;
+      await loadGeometry({ file: base.file!, custom });
+      // stay seated on the joined end; the free end moves
+      const mine = mates.pairs.filter((m) => m.a.owner === single.uid || m.b.owner === single.uid);
+      mine.sort((x, y) => Number(y.a.def.stop === "flange") - Number(x.a.def.stop === "flange"));
+      const anchorId = mine.length ? (mine[0].a.owner === single.uid ? mine[0].a.def.id : mine[0].b.def.id) : single.connectors[0]?.id;
+      const before = single.connectors.find((c) => c.id === anchorId);
+      const after = conns.find((c) => c.id === anchorId);
+      let matrix = single.matrix.clone();
+      if (before && after) {
+        matrix = matrix.multiply(
+          new THREE.Matrix4().makeTranslation(before.pos[0] - after.pos[0], before.pos[1] - after.pos[1], before.pos[2] - after.pos[2]),
+        );
+      }
+      setPlaced((cur) =>
+        cur.map((p) =>
+          p.uid === single.uid ? { ...p, partId: template.baseId, file: base.file!, custom, connectors: conns, matrix, modified: true } : p,
+        ),
+      );
+      setAdjust(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---- pins the joined faces still need
+  const pinsNeeded = useMemo(() => missingPins(placed, mates.pairs, mates.used), [placed, mates]);
+  const addPins = () => {
+    const made: Placed[] = [];
+    for (const m of pinsNeeded) {
+      const pinId = types[`${m.type}-pattern`]?.pin;
+      const pp = pinId ? partOf(pinId) : null;
+      const end = pp?.connectors.find((c) => c.type === m.type && c.gender === "male");
+      if (!pp || !end) continue;
+      const opts = mateOptions(m.socket, end, types, "pin");
+      if (opts.length) made.push({ uid: nextUid++, partId: pp.partId, file: pp.file, matrix: opts[0], group: null, connectors: pp.connectors });
+    }
+    if (made.length) setPlaced((cur) => [...cur, ...made]);
+  };
+
+  // ---- parts list and download
+  const rows = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; qty: number; custom?: CustomShaft; file: string; uids: number[] }>();
+    for (const p of placed) {
+      const key = p.custom ? `${p.partId}~${p.custom.length}` : p.partId;
+      const r = map.get(key);
+      if (r) {
+        r.qty++;
+        r.uids.push(p.uid);
+      } else map.set(key, { id: p.partId, name: parts[p.partId]?.name ?? p.partId, qty: 1, custom: p.custom, file: p.file, uids: [p.uid] });
+    }
+    return [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
+  }, [placed, parts]);
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      const files: { name: string; data: Uint8Array }[] = [];
+      const lines = ["Gearfinity build", ""];
+      for (const r of rows) {
+        let name: string, data: Uint8Array;
+        if (r.custom) {
+          const { t, opt } = shaftTemplate(r.custom);
+          const l = await loadGeometry({ file: r.file, custom: r.custom });
+          name = shaftFileName(t, opt, r.custom.length);
+          data = new Uint8Array(writeStl(l.soup, `Gearfinity ${name}`));
+        } else {
+          const res = await fetch(r.file);
+          if (!res.ok) throw new Error(r.file);
+          name = r.file.split("/").pop()!;
+          data = new Uint8Array(await res.arrayBuffer());
+        }
+        files.push({ name: `${r.qty}x_${name}`, data });
+        lines.push(`${r.qty} x ${r.id}  ${r.name}${r.custom ? `, custom length ${r.custom.length} mm` : ""}  (${name})`);
+      }
+      if (pinsNeeded.length) lines.push("", `Joined faces still need ${pinsNeeded.length} pins.`);
+      files.push({ name: "parts.txt", data: new TextEncoder().encode(lines.join("\n") + "\n") });
+      downloadBlob(makeZip(files), "gearfinity-build.zip", "application/zip");
+    } catch {
+      setNotice("The download could not be made. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---- pointer: a tap picks, a drag orbits; with no button down, the pointer previews
+  const down = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    down.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = down.current;
+    down.current = null;
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || Date.now() - d.t > 600) return;
+    const hit = sceneRef.current?.pick(e.clientX, e.clientY);
+    const twoStep = TOUCH_PREVIEW && e.pointerType === "touch" && pending && !pending.sticky;
+    if (!hit) {
+      if (twoStep) setMh(null);
+      else if (!pending) {
+        setSelected([]);
+        setAdjust(null);
+      }
+      return;
+    }
+    if ("marker" in hit) {
+      if (!pending) return;
+      if (twoStep && !(armed && hoverMarker === hit.marker)) {
+        // first tap shows where it would go; tapping the same marker again places it
+        setMh({ key: pending, i: hit.marker, armed: true, x: 0, y: 0 });
+        return;
+      }
+      clickMarker(hit.marker);
+    } else if (!pending) clickPart(hit.uid, e.ctrlKey || e.metaKey);
+    else if (twoStep) setMh(null);
+  };
+
+  // hover is worked out once per animation frame from the latest pointer position
+  const moveAt = useRef<{ x: number; y: number } | null>(null);
+  const moveRaf = useRef(0);
+  const hoverTick = useRef<() => void>(() => {});
+  const tick = () => {
+    moveRaf.current = 0;
+    const at = moveAt.current;
+    const s = sceneRef.current;
+    if (!at || !s) return;
+    const box = holder.current?.getBoundingClientRect();
+    const lx = at.x - (box?.left ?? 0), ly = at.y - (box?.top ?? 0);
+    if (pending) {
+      if (armed) return;
+      const i = s.pickMarker(at.x, at.y);
+      setMh((cur) => (i < 0 ? (cur ? null : cur) : cur && cur.key === pending && cur.i === i ? cur : { key: pending, i, armed: false, x: lx, y: ly }));
+      return;
+    }
+    const hit = s.pick(at.x, at.y);
+    if (hit && "marker" in hit) {
+      setMh((cur) => (cur && cur.key === markerList && cur.i === hit.marker ? cur : { key: markerList, i: hit.marker, armed: false, x: lx, y: ly, w: box?.width ?? 300 }));
+      setHover(null);
+    } else {
+      setMh((cur) => (cur ? null : cur));
+      setHover(hit ? [hit.uid] : null);
+    }
+  };
+  useLayoutEffect(() => {
+    hoverTick.current = tick;
+  });
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || e.buttons !== 0) return;
+    moveAt.current = { x: e.clientX, y: e.clientY };
+    if (!moveRaf.current) moveRaf.current = requestAnimationFrame(() => hoverTick.current());
+  };
+  const onPointerLeave = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    moveAt.current = null;
+    if (!armed) setMh(null);
+    if (hoverRow === null) setHover(null);
+  };
+
+  // ---- grouping in the tree (never touches Placed.group: hand-made groups are still collision-checked)
+  const selAsm = useMemo(() => exactAsm(tree, selected), [tree, selected]);
+  const canGroup = selected.length >= 2 && !selAsm;
+  const groupSel = (uids = selected, name?: string) => {
+    let id = "";
+    updateTree((t) => {
+      const r = groupSelection(t, uids, name ?? `Group ${t.nextAsm}`);
+      id = r.id;
+      return r.tree;
+    });
+    if (!id) return "";
+    // open the path to it and the new assembly itself, and type its name
+    const t = treeRef.current;
+    const path: string[] = [];
+    for (let a: string | null = t.asms[id]?.parent ?? null; a; a = t.asms[a]?.parent ?? null) path.push(`a:${a}`);
+    openKeys([...path, `a:${id}`]);
+    if (!name) setRenaming(id);
+    return id;
+  };
+  const ungroup = (asmId: string | null = selAsm) => {
+    if (!asmId) return;
+    updateTree((t) => dissolve(t, asmId));
+    setRenaming(null);
+  };
+  const renameAsm = (asmId: string, name: string) => {
+    updateTree((t) => rename(t, asmId, name));
+    setRenaming(null);
+  };
+  const startRename = (asmId: string | null = selAsm) => {
+    if (!asmId) return;
+    const t = treeRef.current;
+    const path: string[] = [];
+    for (let a: string | null = t.asms[asmId]?.parent ?? null; a; a = t.asms[a]?.parent ?? null) path.push(`a:${a}`);
+    openKeys(path);
+    setListView("tree");
+    setRenaming(asmId);
+  };
+  /** where the selection could move to: every assembly not inside it, and the top level */
+  const moveTargets = useMemo(() => {
+    if (!selected.length) return [];
+    const sel = new Set(selected);
+    const out: { id: string; name: string; depth: number }[] = [];
+    const walk = (children: Child[], depth: number) => {
+      for (const c of children) {
+        if ("part" in c) continue;
+        const lv = leaves(tree, c.asm);
+        if (lv.length && lv.every((u) => sel.has(u))) continue;
+        out.push({ id: c.asm, name: tree.asms[c.asm].name, depth });
+        walk(tree.asms[c.asm].children, depth + 1);
+      }
+    };
+    walk(tree.root, 0);
+    return out;
+  }, [tree, selected]);
+  const moveSelInto = (to: string | null) => {
+    const nodes: Child[] = selAsm ? [{ asm: selAsm }] : selected.map((u) => ({ part: u }));
+    updateTree((t) => moveInto(t, nodes, to));
+    if (to) openKeys([`a:${to}`]);
+  };
+
+  // ---- the tree rows
+  const treeParts = useMemo(() => placed.map((p) => ({ uid: p.uid, partId: p.partId, custom: p.custom?.length })), [placed]);
+  const treeRows = useMemo(() => visibleRows(tree, treeParts, open), [tree, treeParts, open]);
+  /** the row to light: the hovered row, or the deepest visible row holding the part hovered in the view */
+  const hoverKey = useMemo(() => {
+    if (hoverRow) return hoverRow;
+    if (hover.length !== 1) return null;
+    let key: string | null = null;
+    for (const r of treeRows) if ((r.kind === "part" ? [r.uid] : r.uids).includes(hover[0])) key = r.key;
+    return key;
+  }, [hoverRow, hover, treeRows]);
+  const selectRows = (uids: number[], mode: SelectMode, rowKey: string) => {
+    setAdjust(null);
+    if (mode === "toggle") {
+      setSelected((cur) => (uids.every((u) => cur.includes(u)) ? cur.filter((u) => !uids.includes(u)) : [...cur, ...uids.filter((u) => !cur.includes(u))]));
+    } else if (mode === "range" && lastRowKey.current) {
+      const a = treeRows.findIndex((r) => r.key === lastRowKey.current);
+      const b = treeRows.findIndex((r) => r.key === rowKey);
+      if (a < 0 || b < 0) setSelected(uids);
+      else {
+        const set = new Set<number>();
+        for (const r of treeRows.slice(Math.min(a, b), Math.max(a, b) + 1)) for (const u of r.kind === "part" ? [r.uid] : r.uids) set.add(u);
+        setSelected([...set]);
+      }
+      return;
+    } else setSelected(uids);
+    lastRowKey.current = rowKey;
+  };
+  const toggleOpen = (key: string) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const rowAction = (r: Row, a: RowAction) => {
+    const uids = r.kind === "part" ? [r.uid] : r.uids;
+    if (a === "dissolve" && r.kind === "asm") ungroup(r.id);
+    if (a === "rename" && r.kind === "asm") startRename(r.id);
+    if (a === "delete") {
+      setPlaced((cur) => cur.filter((p) => !uids.includes(p.uid)));
+      setSelected((cur) => cur.filter((u) => !uids.includes(u)));
+      setAdjust(null);
+    }
+  };
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.key === "Escape") cancelPending();
+      if ((e.key === "Delete" || e.key === "Backspace") && selected.length && !pending) remove();
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "g" && !pending) {
+        e.preventDefault();
+        if (e.shiftKey) ungroup();
+        else if (canGroup) groupSel();
+        return;
+      }
+      if (e.key === "F2" && selAsm) {
+        e.preventDefault();
+        startRename();
+        return;
+      }
+      if (!mod && e.key.toLowerCase() === "r" && adjust) reAdjust(adjust.which, adjust.rot + 1);
+    };
+    // hover never outlives the window losing focus
+    const blur = () => {
+      setHover(null);
+      setMh((cur) => (cur && !cur.armed ? null : cur));
+    };
+    window.addEventListener("keydown", key);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("blur", blur);
+    };
+  });
+
+  // ---- test hook
+  useEffect(() => {
+    const w = window as unknown as { __gfBuild?: unknown };
+    w.__gfBuild = makeTestHook({
+      sceneRef,
+      placedRef,
+      colliding,
+      look,
+      checking,
+      selected,
+      pending,
+      adjust,
+      tree,
+      open,
+      hoverMarker,
+      hover,
+      previewRef,
+      hoverAt: (x, y) => {
+        // the per-frame hover work, run now (the checks time it without waiting for a frame)
+        moveAt.current = { x, y };
+        hoverTick.current();
+      },
+      expandAll: () => setOpen(new Set(allKeys(tree, treeParts))),
+      collapseAll: () => setOpen(new Set()),
+      group: (uids, name) => groupSel(uids, name),
+      dissolve: (asmId) => ungroup(asmId),
+      loadRaw: (list) => {
+        const made: Placed[] = [];
+        for (const it of list) {
+          const p = partOf(it.part);
+          if (p) made.push({ uid: nextUid++, partId: p.partId, file: p.file, matrix: matrixFromRowMajor(it.matrix), group: null, connectors: p.connectors });
+        }
+        fitNext.current = true;
+        setPending(null);
+        setAdjust(null);
+        setSelected([]);
+        setTreeState(emptyTree);
+        setPlaced(made);
+      },
+      select: (uids) => {
+        setAdjust(null);
+        setSelected(uids);
+      },
+    });
+  });
+
+  // ?inspect=ID starts with one part and all of its connectors shown
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("inspect");
+    if (id && parts[id]?.file) {
+      setShowAll(true);
+      pickTray(id);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- tray contents
+  const trayParts = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return Object.values(parts)
+      .filter((p) => p.file && (tab === "All" || p.group === tab) && (!s || `${p.id} ${p.name}`.toLowerCase().includes(s)))
+      .sort((a, b) => Number(b.connectors.length > 0) - Number(a.connectors.length > 0) || a.id.localeCompare(b.id));
+  }, [parts, tab, q]);
+
+  const names = (ids: number[]) =>
+    ids.map((u) => placed.find((p) => p.uid === u)?.partId ?? "?");
+  const message =
+    colliding.length > 0
+      ? colliding.length === 1
+        ? `${names(colliding[0]).join(" and ")} run into each other.`
+        : `${colliding.length} pairs of parts run into each other: ${colliding.slice(0, 3).map((c) => names(c).join(" and ")).join("; ")}${colliding.length > 3 ? "; ..." : ""}.`
+      : null;
+
+  const selLabel = single
+    ? `${single.partId}${single.custom ? `, ${single.custom.length} mm` : ""}`
+    : selParts.length
+      ? selAsm
+        ? `${tree.asms[selAsm].name} (${selParts.length} parts)`
+        : selParts.every((p) => p.partId === selParts[0].partId && p.custom?.length === selParts[0].custom?.length)
+          ? `${selParts[0].partId}${selParts[0].custom ? `, ${selParts[0].custom.length} mm` : ""} x${selParts.length}`
+          : `${selParts.length} parts`
+      : null;
+  /** what the next plain click on a selected part in the view will pick */
+  const selHint = (() => {
+    if (!selParts.length) return null;
+    if (single) {
+      const path = pathOf(tree, single.uid);
+      if (!path.length) return null;
+      return `Part of ${tree.asms[path[path.length - 1]].name}. Click it again in the view to start from ${tree.asms[path[0]].name}.`;
+    }
+    if (selAsm) {
+      const nestedAsm = tree.asms[selAsm].children.some((c) => "asm" in c);
+      return nestedAsm ? "Click a part of it again in the view to go one level in." : "Click a part again in the view to work on it alone.";
+    }
+    return null;
+  })();
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]" data-testid="builder">
+      {/* scene */}
+      <div className="order-1 min-w-0 lg:order-2">
+        <div
+          ref={holder}
+          data-testid="build-canvas"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerMove={onPointerMove}
+          onPointerLeave={onPointerLeave}
+          className={`relative h-[52vh] min-h-[320px] w-full overflow-hidden rounded-xl bg-[#15171c] lg:h-[70vh] ${hoverMarker !== null || hover.length ? "cursor-pointer" : ""}`}
+        >
+          {!pending && hoverMarker !== null && mh && markerList[hoverMarker]?.label && (
+            <div
+              className="pointer-events-none absolute z-20 max-w-[16rem] -translate-x-1/2 truncate rounded bg-black/75 px-2 py-1 text-xs text-white"
+              style={{
+                left: Math.min(Math.max(mh.x, 70), (mh.w ?? 300) - 70),
+                top: Math.max(mh.y - 34, 4),
+              }}
+              data-testid="marker-label"
+            >
+              {markerList[hoverMarker].label}
+            </div>
+          )}
+          {!placed.length && !pending && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-white/45">
+              Pick a group or a part to start. It goes in the middle.
+            </div>
+          )}
+          <div className="absolute left-2 top-2 z-10 flex gap-2">
+            <button className={`${btn} bg-[#15171c]/80`} onClick={() => sceneRef.current?.fit()} data-testid="fit">
+              Fit view
+            </button>
+            <button
+              className={`${btn} bg-[#15171c]/80 ${showAll ? "border-white/50 text-white" : ""}`}
+              onClick={() => setShowAll((v) => !v)}
+              data-testid="show-all"
+            >
+              {showAll ? "Hide connectors" : "Show connectors"}
+            </button>
+          </div>
+          {placed.length > 0 && (
+            <button
+              className={`absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                confirmClear ? "border-red-400 bg-red-500/80 text-white" : "border-red-400/60 bg-[#15171c]/80 text-red-200 hover:border-red-300 hover:text-white"
+              }`}
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  setTimeout(() => setConfirmClear(false), 3000);
+                  return;
+                }
+                setConfirmClear(false);
+                cancelPending();
+                setTreeState(emptyTree);
+                setOpen(new Set());
+                setLook({});
+                setPlaced([]);
+                setSelected([]);
+                setAdjust(null);
+                setPending(null);
+              }}
+              data-testid="clear"
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+              {confirmClear ? "Click again to clear" : "Clear build"}
+            </button>
+          )}
+          {checking && <div className="absolute bottom-2 right-2 z-10 rounded bg-black/50 px-2 py-1 text-xs text-white/60">Checking fit...</div>}
+        </div>
+
+        <div className="mt-3 min-h-[2.5rem] space-y-2 text-sm" aria-live="polite">
+          {pending && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-white/15 bg-white/5 px-3 py-2" data-testid="pending-bar">
+              <span className="text-white/80" data-testid="pending-text">
+                {pending.stash ? "Moving" : "Placing"} <b className="text-white">{pending.item.label}</b>.{" "}
+                {armed ? "Tap Place here, or the same spot again." : hoverMarker !== null ? "Click to place here." : `Click a highlighted spot (${pending.cands.length}).`}
+              </span>
+              {armed && hoverMarker !== null && (
+                <button className={btnMain} onClick={() => clickMarker(hoverMarker)} data-testid="place-here">
+                  Place here
+                </button>
+              )}
+              <button className={btn} onClick={cancelPending} data-testid="cancel">
+                {pending.sticky && !pending.stash ? "Done" : "Cancel"}
+              </button>
+            </div>
+          )}
+          {adjust && adjustInfo && !pending && (adjustInfo.turns > 1 || adjustInfo.ends > 1) && (
+            <div className="flex flex-wrap items-center gap-2 lg:hidden" data-testid="adjust-bar">
+              <button className={btnMain} disabled={adjustInfo.turns < 2} onClick={() => reAdjust(adjust.which, adjust.rot + 1)}>
+                Rotate ({(adjust.rot % adjustInfo.turns) + 1}/{adjustInfo.turns})
+              </button>
+              <button className={btn} disabled={adjustInfo.ends < 2} onClick={() => reAdjust(adjust.which + 1, 0)}>
+                Other connector ({adjust.which + 1}/{adjustInfo.ends})
+              </button>
+              <button className={btn} onClick={remove}>
+                Delete
+              </button>
+            </div>
+          )}
+          {message && (
+            <div className="rounded-lg border border-[#e5484d]/60 bg-[#e5484d]/15 px-3 py-2 text-[#ffb3b5]" data-testid="collision">
+              {message} Rotate, move or swap a red part.
+            </div>
+          )}
+          {notice && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white/70" data-testid="notice">
+              <span>{notice}</span>
+              <button className="text-white/50 hover:text-white" onClick={() => setNotice(null)} aria-label="Dismiss">
+                x
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Tray
+        parts={trayParts}
+        modules={modules}
+        groups={groups}
+        tab={tab}
+        onTab={setTab}
+        q={q}
+        onQ={setQ}
+        pendingLabel={pending?.item.label ?? null}
+        onPickPart={pickTray}
+        onPickModule={pickModule}
+      />
+
+      {/* panel */}
+      <div className="order-3 min-w-0 space-y-4 text-sm" data-testid="panel">
+        <SelectionPanel
+          label={selLabel}
+          hint={selHint}
+          canGroup={canGroup}
+          onGroup={() => groupSel()}
+          asmSelected={!!selAsm}
+          onUngroup={() => ungroup()}
+          onRename={() => startRename()}
+          moveTargets={moveTargets}
+          onMoveInto={moveSelInto}
+          single={single}
+          selected={selected}
+          adjust={adjust}
+          adjustInfo={adjustInfo}
+          onReAdjust={reAdjust}
+          look={lookOf(selected)}
+          onLook={(lk) => applyLook(selected, lk)}
+          onMove={startMove}
+          onDelete={remove}
+          parts={parts}
+          swapChoices={swapChoices}
+          onSwap={swapTo}
+          template={template}
+          limits={limits}
+          lenText={lenText}
+          onLenText={setLenText}
+          onApplyLength={applyLength}
+          busy={busy}
+        />
+
+        <PartsPanel
+          tree={
+            <BuildTree
+              rows={treeRows}
+              parts={parts}
+              selected={new Set(selected)}
+              hoverKey={hoverKey}
+              lookOf={lookOf}
+              onLook={applyLook}
+              onSelect={selectRows}
+              onHover={(uids, row) => setHover(uids, row)}
+              onToggleOpen={toggleOpen}
+              renaming={renaming}
+              onRenaming={setRenaming}
+              onRename={renameAsm}
+              onMenu={rowAction}
+              scrollTick={scrollTick}
+            />
+          }
+          view={listView}
+          onView={setListView}
+          rows={rows}
+          selected={selected}
+          lookOf={lookOf}
+          onLook={applyLook}
+          onSelect={(uids) => {
+            setAdjust(null);
+            setSelected(uids);
+          }}
+          anyLook={placed.some((p) => look[p.uid])}
+          onShowAll={() => setLook({})}
+          pinsNeeded={pinsNeeded.length}
+          onAddPins={addPins}
+          onDownload={download}
+          busy={busy}
+        />
+
+        <section className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/50">
+          <h2 className="uppercase tracking-wide text-white/40">Markers</h2>
+          <ul className="mt-2 space-y-1">
+            {Object.entries(types).map(([id, t]) => (
+              <li key={id} className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full" style={{ background: `#${(MARKER_COLOR[id] ?? 0xffffff).toString(16).padStart(6, "0")}` }} />
+                {t.name}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">Drag to turn the view, scroll or pinch to zoom. Press R to rotate the part you just placed.</p>
+        </section>
+      </div>
+    </div>
+  );
+}
