@@ -1,0 +1,56 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+const W = 800, H = 600;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0x000000, 0);
+document.body.appendChild(renderer.domElement);
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x60656f, 1.2));
+  const a = new THREE.DirectionalLight(0xffffff, 1.3); a.position.set(1, 1.2, 1); scene.add(a);
+  const b = new THREE.DirectionalLight(0xffffff, 0.5); b.position.set(-1, 0.4, -1); scene.add(b);
+  const c = new THREE.DirectionalLight(0xffffff, 0.7); c.position.set(0.2, -1, -0.3); scene.add(c);
+}
+function frame(scene, obj, dir, pad) {
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 10000);
+  const box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(c);
+  const r = box.getSize(new THREE.Vector3()).length() / 2;
+  const t = Math.tan((15 * Math.PI) / 180);
+  const dist = (r / t) * pad;
+  cam.position.copy(dir.clone().normalize().multiplyScalar(dist));
+  cam.near = dist / 100; cam.far = dist * 100; cam.updateProjectionMatrix();
+  cam.lookAt(0, 0, 0);
+  renderer.render(scene, cam);
+  return renderer.domElement.toDataURL("image/webp", 0.85);
+}
+window.renderPart = async (url, color) => {
+  const g = new STLLoader().parse(await (await fetch(url)).arrayBuffer());
+  g.computeVertexNormals();
+  const scene = new THREE.Scene(); lights(scene);
+  const holder = new THREE.Group();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }));
+  m.rotation.x = -Math.PI / 2; holder.add(m); holder.updateMatrixWorld(true);
+  const wrap = new THREE.Group(); wrap.add(holder); scene.add(wrap);
+  return frame(scene, wrap, new THREE.Vector3(0.55, 0.45, 0.7), 0.66);
+};
+window.renderPlate = async (url, color) => {
+  const obj = new ThreeMFLoader().parse(await (await fetch(url)).arrayBuffer());
+  obj.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }); o.geometry.computeVertexNormals(); } });
+  obj.rotation.x = -Math.PI / 2;
+  const scene = new THREE.Scene(); lights(scene);
+  const wrap = new THREE.Group(); wrap.add(obj); wrap.updateMatrixWorld(true);
+  // bed 220 x 220 under the parts, in the plate's own frame
+  const box = new THREE.Box3().setFromObject(wrap);
+  const ctr = box.getCenter(new THREE.Vector3());
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(230, 1, 230), new THREE.MeshStandardMaterial({ color: 0x2a2d36, roughness: 0.9 }));
+  bed.position.set(ctr.x, box.min.y - 0.6, ctr.z); wrap.add(bed);
+  scene.add(wrap);
+  return frame(scene, wrap, new THREE.Vector3(0.0, 1.0, 0.75), 0.7);
+};
+window.ready = true;
+</script></body></html>

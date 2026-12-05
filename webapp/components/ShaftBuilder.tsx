@@ -199,6 +199,8 @@ export default function ShaftBuilder({
         <p className="mt-3 text-xs leading-relaxed text-white/45">
           Print it like the official shafts: 100% infill, no supports. Both ends and the lock
           are exactly the official design; only the straight part of the shaft changes length.
+          {kind.startsWith("lockable") &&
+            " The lock always stays right beside the tip, so that end connects to a crank shaft."}
         </p>
       </div>
     </div>

@@ -45,10 +45,9 @@ export const SHAFT_TEMPLATES: ShaftTemplate[] = [
     blurb: "The DS5OL design: a flange, a lock that grips the crank shaft, and a snap tip.",
     url: "/catalog/parts/DS5OL_drive_shaft.stl",
     length: 24.75,
-    options: [
-      { id: "tip", label: "Between the lock and the tip", bands: [[13.183, 18.75]] },
-      { id: "flange", label: "Between the flange and the lock", bands: [[1.0, 6.917]] },
-    ],
+    // The lock always stays beside the tip, where it meets the crank shaft, so
+    // the length only ever changes between the flange and the lock.
+    options: [{ id: "flange", label: "Between the flange and the lock", bands: [[1.0, 6.917]] }],
   },
   {
     kind: "normal-double",
@@ -66,11 +65,9 @@ export const SHAFT_TEMPLATES: ShaftTemplate[] = [
     blurb: "The DS5IL design: snap tips on both ends with the lock between them.",
     url: "/catalog/parts/DS5IL_drive_shaft.stl",
     length: 40.3,
-    options: [
-      { id: "even", label: "Evenly on both sides of the lock", bands: [[51.7, 57.149], [74.133, 80.0]] },
-      { id: "end1", label: "On the first end", bands: [[51.7, 57.149]] },
-      { id: "end2", label: "On the second end", bands: [[74.133, 80.0]] },
-    ],
+    // The lock always stays beside one tip, where it meets the crank shaft, so the
+    // length only changes between the lock and the other tip.
+    options: [{ id: "body", label: "Between the lock and the other tip", bands: [[51.7, 57.149]] }],
   },
 ];
 

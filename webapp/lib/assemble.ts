@@ -233,3 +233,48 @@ export function canPlace(
   const pair: [BlockKind, BlockKind] = where === "top" ? [stack[stack.length - 1], k] : [k, stack[0]];
   return connect(data, pair[0], pair[1], { covered: covered(next) });
 }
+
+/** Which part picture stands for each block in the build tool. */
+export const BLOCK_PICTURE: Record<BlockKind, string> = {
+  "stage-m": "PGC5MT",
+  "stage-o": "PGC5OT",
+  crank: "H",
+  fan: "FP5CC",
+  open: "DS5O",
+};
+
+/**
+ * Can block `k` go in at position `at` (0 = bottom, stack.length = top)?
+ * Checks the end rules for the whole new stack and the two joints the new
+ * block makes with its neighbours.
+ */
+export function canInsert(
+  data: AssemblyData,
+  stack: BlockKind[],
+  k: BlockKind,
+  at: number,
+  covered: (stack: BlockKind[]) => boolean,
+): Connection {
+  const b = block(k);
+  const next = [...stack.slice(0, at), k, ...stack.slice(at)];
+  if (next.length === 1) {
+    if (b.place === "top") return { ok: false, reason: `The ${b.name.toLowerCase()} goes on top of a stage.` };
+    return { ok: true };
+  }
+  for (let i = 0; i < next.length; i++) {
+    const d = block(next[i]);
+    const inside = i > 0 && i < next.length - 1;
+    if (inside && d.place !== "any") return { ok: false, reason: `The ${d.name.toLowerCase()} can only go on an end.` };
+    if (d.place === "top" && i !== next.length - 1) return { ok: false, reason: `The ${d.name.toLowerCase()} only goes on top.` };
+  }
+  const cov = covered(next);
+  if (at > 0) {
+    const c = connect(data, next[at - 1], k, { covered: cov });
+    if (!c.ok) return c;
+  }
+  if (at < next.length - 1) {
+    const c = connect(data, k, next[at + 1], { covered: cov });
+    if (!c.ok) return c;
+  }
+  return { ok: true };
+}

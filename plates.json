@@ -1,497 +1,497 @@
 {
- "version": 1,
- "source": "inventory app planner (print-plan.ts planPlates) against the live DB, all stock zero, one unit of each module; computed 4 Dec 2026 by the Gearfinity design session. Plates are 2-stage batches: a 3-stage module prints the stage plates twice and has one stage's parts left over.",
- "plates": {
-  "bracket-grey-hpb1_v1": {
-   "colour": "grey",
-   "prints": "2\u00d7 HPB1",
-   "grams": 40.8,
-   "minutes": 220
-  },
-  "bracket-grey-hpb2_v1": {
-   "colour": "grey",
-   "prints": "2\u00d7 HPB2",
-   "grams": 29.5,
-   "minutes": 166
-  },
-  "bracket-grey-hpb3-gc3_v2": {
-   "colour": "0.20 mm, 20%: 7h 33m, 52.4 g",
-   "prints": "4h 52m, 44.4 g",
-   "grams": 44.4,
-   "minutes": 292
-  },
-  "crank-blue-kit_v3": {
-   "colour": "blue",
-   "prints": "PT, 2\u00d7 H, 2\u00d7 CSP, CA2, 2\u00d7 crank handle grip, 2\u00d7 CS5, 2\u00d7 DS5OL, DS5ILT, raft block of 65\u00d7 PS54 + 6\u00d7 PL71",
-   "grams": 94.3,
-   "minutes": 625
-  },
-  "crank-grey-1st_v3": {
-   "colour": "0.20 mm, 20%: 15h 44m, 132.8 g",
-   "prints": "10h 06m, 112.0 g",
-   "grams": 112.0,
-   "minutes": 606
-  },
-  "crank-grey-2st_v2": {
-   "colour": "grey",
-   "prints": "CA2, 2\u00d7 CSP, 2\u00d7 crank handle grip, 2\u00d7 CP, GC2, HP2, 2\u00d7 CSS",
-   "grams": 128.8,
-   "minutes": 717
-  },
-  "crank-grey-3st_v2": {
-   "colour": "grey",
-   "prints": "CA2, 2\u00d7 CSP, 2\u00d7 crank handle grip, 2\u00d7 CP, 2\u00d7 GC3, HP3, 2\u00d7 CSS",
-   "grams": 158.0,
-   "minutes": 893
-  },
-  "fan-blue-kit_v3": {
-   "colour": "blue",
-   "prints": "PT, 2\u00d7 H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65\u00d7 PS54 + 6\u00d7 PL71, 3 rafted roller bearings",
-   "grams": 95.3,
-   "minutes": 635
-  },
-  "fan-grey-1st_v2": {
-   "colour": "0.20 mm, 20%: 24h 13m, 200.1 g",
-   "prints": "15h 27m, 164.9 g",
-   "grams": 164.9,
-   "minutes": 927
-  },
-  "fan-grey-2st_v1": {
-   "colour": "grey",
-   "prints": "CP, GC2, HP2, FC, FF, CSS",
-   "grams": 181.7,
-   "minutes": 1035
-  },
-  "fan-grey-3st_v2": {
-   "colour": "0.28 mm, 20%: 20h 27m, 221.9 g",
-   "prints": "17h 10m, 183.4 g",
-   "grams": 183.4,
-   "minutes": 1030
-  },
-  "omnibox-blue-core_v1": {
-   "colour": "blue",
-   "prints": "2\u00d7 BG20D, 4\u00d7 BG15D, BDS15, 3\u00d7 BDS15C, 3\u00d7 CS5, 3 blue 2-handle cranks (3\u00d7 CA2, 6\u00d7 CSP, 6\u00d7 CHG), raft block of 20\u00d7 PS54",
-   "settings": "0.28 mm, 5%; bevel gears 0.2 mm and 3 walls, shafts 100%, pins on the standard raft",
-   "minutes": 1158,
-   "grams": 170.4
-  },
-  "omnibox-blue-module_v1": {
-   "colour": "blue",
-   "prints": "2\u00d7 CS5, 2\u00d7 DS5OL, 2\u00d7 DS5IL, 2\u00d7 H, blue 2-handle crank (CA2, 2\u00d7 CSP, 2\u00d7 CHG), raft block of 32\u00d7 PS54 + 6\u00d7 PL71",
-   "settings": "0.28 mm, 5%; shafts 100%, pins on the standard raft",
-   "minutes": 557,
-   "grams": 88.2
-  },
-  "omnibox-grey-core_v1": {
-   "colour": "grey",
-   "prints": "BCF, 4\u00d7 BGS15, 4\u00d7 BSP15, PCP2, 2\u00d7 PCP1, 3\u00d7 CSS",
-   "settings": "0.28 mm, 5%; supports on BCF only",
-   "minutes": 1312,
-   "grams": 185.5
-  },
-  "omnibox-grey-module-a_v1": {
-   "colour": "grey",
-   "prints": "2\u00d7 GC1, 2\u00d7 CP",
-   "settings": "0.28 mm, 5%",
-   "minutes": 517,
-   "grams": 93.5
-  },
-  "omnibox-grey-module-b_v1": {
-   "colour": "grey",
-   "prints": "HP3, HPB3, 2\u00d7 BSS20, 2\u00d7 CSS, grey 2-handle crank (CA2, 2\u00d7 CSP, 2\u00d7 CHG)",
-   "settings": "0.28 mm, 5%",
-   "minutes": 440,
-   "grams": 78.7
-  },
-  "stage-blue-2st_v4": {
-   "colour": "blue",
-   "prints": "2\u00d7 PGC5MT, 4\u00d7 DS5O, 2\u00d7 PT, raft block of 35\u00d7 PS56 + 10\u00d7 PL71",
-   "grams": 113.8,
-   "minutes": 696
-  },
-  "stage-grey-2st_v2": {
-   "colour": "grey",
-   "prints": "2\u00d7 PCB5, 2\u00d7 PCT5, 4\u00d7 PSC, 9\u00d7 PGSB62, each sleeve bearing on its own round raft",
-   "grams": 87.2,
-   "minutes": 485
-  }
- },
- "sets": [
-  {
-   "module": "planetary-stage",
-   "name": "Planetary Stage",
-   "variant": "1-stage",
-   "plates": [
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
+  "version": 1,
+  "source": "inventory app planner (print-plan.ts planPlates) against the live DB, all stock zero, one unit of each module; computed 4 Dec 2026 by the Gearfinity design session. Plates are 2-stage batches: a 3-stage module prints the stage plates twice and has one stage's parts left over.",
+  "plates": {
+    "bracket-grey-hpb1_v1": {
+      "colour": "grey",
+      "prints": "2× HPB1",
+      "grams": 40.8,
+      "minutes": 220
     },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
+    "bracket-grey-hpb2_v1": {
+      "colour": "grey",
+      "prints": "2× HPB2",
+      "grams": 29.5,
+      "minutes": 166
+    },
+    "bracket-grey-hpb3-gc3_v2": {
+      "colour": "grey",
+      "prints": "GC3 (the second half), HPB3",
+      "grams": 44.4,
+      "minutes": 292
+    },
+    "crank-blue-kit_v3": {
+      "colour": "blue",
+      "prints": "PT, 2× H, 2× CSP, CA2, 2× crank handle grip, 2× CS5, 2× DS5OL, DS5ILT, raft block of 65× PS54 + 6× PL71",
+      "grams": 94.3,
+      "minutes": 625
+    },
+    "crank-grey-1st_v3": {
+      "colour": "grey",
+      "prints": "CA2, 2× CSP, 2× crank handle grip, 2× CP, GC1, HP1, 2× CSS",
+      "grams": 112.0,
+      "minutes": 606
+    },
+    "crank-grey-2st_v2": {
+      "colour": "grey",
+      "prints": "CA2, 2× CSP, 2× crank handle grip, 2× CP, GC2, HP2, 2× CSS",
+      "grams": 128.8,
+      "minutes": 717
+    },
+    "crank-grey-3st_v2": {
+      "colour": "grey",
+      "prints": "CA2, 2× CSP, 2× crank handle grip, 2× CP, 2× GC3, HP3, 2× CSS",
+      "grams": 158.0,
+      "minutes": 893
+    },
+    "fan-blue-kit_v3": {
+      "colour": "blue",
+      "prints": "PT, 2× H, crank handle grip, CSP, CS5, DS5OL, CA1, FP5CC, DS5I, raft block of 65× PS54 + 6× PL71, 3 rafted roller bearings",
+      "grams": 95.3,
+      "minutes": 635
+    },
+    "fan-grey-1st_v2": {
+      "colour": "grey",
+      "prints": "CP, GC1, HP1, FC, FF, CSS",
+      "grams": 164.9,
+      "minutes": 927
+    },
+    "fan-grey-2st_v1": {
+      "colour": "grey",
+      "prints": "CP, GC2, HP2, FC, FF, CSS",
+      "grams": 181.7,
+      "minutes": 1035
+    },
+    "fan-grey-3st_v2": {
+      "colour": "grey",
+      "prints": "CP, 1× GC3, HP3, FC, FF, CSS",
+      "grams": 183.4,
+      "minutes": 1030
+    },
+    "omnibox-blue-core_v1": {
+      "colour": "blue",
+      "prints": "2× BG20D, 4× BG15D, BDS15, 3× BDS15C, 3× CS5, 3 blue 2-handle cranks (3× CA2, 6× CSP, 6× CHG), raft block of 20× PS54",
+      "settings": "0.28 mm, 5%; bevel gears 0.2 mm and 3 walls, shafts 100%, pins on the standard raft",
+      "minutes": 1158,
+      "grams": 170.4
+    },
+    "omnibox-blue-module_v1": {
+      "colour": "blue",
+      "prints": "2× CS5, 2× DS5OL, 2× DS5IL, 2× H, blue 2-handle crank (CA2, 2× CSP, 2× CHG), raft block of 32× PS54 + 6× PL71",
+      "settings": "0.28 mm, 5%; shafts 100%, pins on the standard raft",
+      "minutes": 557,
+      "grams": 88.2
+    },
+    "omnibox-grey-core_v1": {
+      "colour": "grey",
+      "prints": "BCF, 4× BGS15, 4× BSP15, PCP2, 2× PCP1, 3× CSS",
+      "settings": "0.28 mm, 5%; supports on BCF only",
+      "minutes": 1312,
+      "grams": 185.5
+    },
+    "omnibox-grey-module-a_v1": {
+      "colour": "grey",
+      "prints": "2× GC1, 2× CP",
+      "settings": "0.28 mm, 5%",
+      "minutes": 517,
+      "grams": 93.5
+    },
+    "omnibox-grey-module-b_v1": {
+      "colour": "grey",
+      "prints": "HP3, HPB3, 2× BSS20, 2× CSS, grey 2-handle crank (CA2, 2× CSP, 2× CHG)",
+      "settings": "0.28 mm, 5%",
+      "minutes": 440,
+      "grams": 78.7
+    },
+    "stage-blue-2st_v4": {
+      "colour": "blue",
+      "prints": "2× PGC5MT, 4× DS5O, 2× PT, raft block of 35× PS56 + 10× PL71",
+      "grams": 113.8,
+      "minutes": 696
+    },
+    "stage-grey-2st_v2": {
+      "colour": "grey",
+      "prints": "2× PCB5, 2× PCT5, 4× PSC, 9× PGSB62, each sleeve bearing on its own round raft",
+      "grams": 87.2,
+      "minutes": 485
     }
-   ]
   },
-  {
-   "module": "crank-module",
-   "name": "Crank Module",
-   "variant": "1-stage",
-   "plates": [
+  "sets": [
     {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
+      "module": "planetary-stage",
+      "name": "Planetary Stage",
+      "variant": "1-stage",
+      "plates": [
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        }
+      ]
     },
     {
-     "file": "crank-grey-1st_v3.3mf",
-     "times": 1
+      "module": "crank-module",
+      "name": "Crank Module",
+      "variant": "1-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-grey-1st_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        }
+      ]
     },
     {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
+      "module": "crank-module",
+      "name": "Crank Module",
+      "variant": "2-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        }
+      ]
     },
     {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
+      "module": "crank-module",
+      "name": "Crank Module",
+      "variant": "3-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 2
+        },
+        {
+          "file": "crank-grey-3st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 2
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 2
+        },
+        {
+          "file": "omnibox-grey-module-b_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb3-gc3_v2.3mf",
+          "times": 1
+        }
+      ],
+      "note": "one copy of each own plate leaves HPB3, CSS and CS5 one short (plus the 3rd stage); the plan fills that with omnibox-grey-module-b"
     },
     {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
+      "module": "fan-module",
+      "name": "Fan Module",
+      "variant": "1-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-1st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb2_v1.3mf",
+          "times": 1
+        }
+      ]
+    },
+    {
+      "module": "fan-module",
+      "name": "Fan Module",
+      "variant": "2-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-2st_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        }
+      ],
+      "note": "one fan-blue-kit leaves CS5 one short; the plan borrows crank-blue-kit"
+    },
+    {
+      "module": "fan-module",
+      "name": "Fan Module",
+      "variant": "3-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-3st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 2
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 2
+        },
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb3-gc3_v2.3mf",
+          "times": 2
+        }
+      ],
+      "note": "leftovers HPB3 1, CS5 2 (plus the 3rd stage); the plan borrows crank-blue-kit and a 2nd bracket plate"
+    },
+    {
+      "module": "crank-add-on",
+      "name": "Crank Add-On",
+      "variant": "1-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-grey-1st_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        }
+      ]
+    },
+    {
+      "module": "crank-add-on",
+      "name": "Crank Add-On",
+      "variant": "2-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        }
+      ]
+    },
+    {
+      "module": "crank-add-on",
+      "name": "Crank Add-On",
+      "variant": "3-stage",
+      "plates": [
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 2
+        },
+        {
+          "file": "crank-grey-3st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-grey-module-b_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb3-gc3_v2.3mf",
+          "times": 1
+        }
+      ],
+      "note": "HPB3, CSS and CS5 one short; the plan borrows omnibox-grey-module-b"
+    },
+    {
+      "module": "fan-add-on",
+      "name": "Fan Add-On",
+      "variant": "1-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-1st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb2_v1.3mf",
+          "times": 1
+        }
+      ]
+    },
+    {
+      "module": "fan-add-on",
+      "name": "Fan Add-On",
+      "variant": "2-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-2st_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb1_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        }
+      ],
+      "note": "CS5 one short; the plan borrows crank-blue-kit"
+    },
+    {
+      "module": "fan-add-on",
+      "name": "Fan Add-On",
+      "variant": "3-stage",
+      "plates": [
+        {
+          "file": "fan-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "fan-grey-3st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        },
+        {
+          "file": "bracket-grey-hpb3-gc3_v2.3mf",
+          "times": 2
+        }
+      ],
+      "note": "leftovers HPB3 1, CS5 2, PS54 3; the plan borrows crank-blue-kit and a 2nd bracket plate"
+    },
+    {
+      "module": "omnibox-core",
+      "name": "Omnibox Core",
+      "variant": "standard",
+      "plates": [
+        {
+          "file": "omnibox-blue-core_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-grey-core_v1.3mf",
+          "times": 1
+        }
+      ]
+    },
+    {
+      "module": "omnibox-module",
+      "name": "Omnibox Module",
+      "variant": "standard",
+      "plates": [
+        {
+          "file": "omnibox-blue-core_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-grey-core_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-blue-module_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-grey-2st_v2.3mf",
+          "times": 1
+        },
+        {
+          "file": "stage-blue-2st_v4.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-grey-module-a_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "omnibox-grey-module-b_v1.3mf",
+          "times": 1
+        },
+        {
+          "file": "crank-blue-kit_v3.3mf",
+          "times": 1
+        }
+      ],
+      "note": "one copy of each leaves PL71 two short (estimated pin count); the plan borrows crank-blue-kit for its pins"
     }
-   ]
-  },
-  {
-   "module": "crank-module",
-   "name": "Crank Module",
-   "variant": "2-stage",
-   "plates": [
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "crank-module",
-   "name": "Crank Module",
-   "variant": "3-stage",
-   "plates": [
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 2
-    },
-    {
-     "file": "crank-grey-3st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 2
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 2
-    },
-    {
-     "file": "omnibox-grey-module-b_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb3-gc3_v2.3mf",
-     "times": 1
-    }
-   ],
-   "note": "one copy of each own plate leaves HPB3, CSS and CS5 one short (plus the 3rd stage); the plan fills that with omnibox-grey-module-b"
-  },
-  {
-   "module": "fan-module",
-   "name": "Fan Module",
-   "variant": "1-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-1st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb2_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "fan-module",
-   "name": "Fan Module",
-   "variant": "2-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-2st_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    }
-   ],
-   "note": "one fan-blue-kit leaves CS5 one short; the plan borrows crank-blue-kit"
-  },
-  {
-   "module": "fan-module",
-   "name": "Fan Module",
-   "variant": "3-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-3st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 2
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 2
-    },
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb3-gc3_v2.3mf",
-     "times": 2
-    }
-   ],
-   "note": "leftovers HPB3 1, CS5 2 (plus the 3rd stage); the plan borrows crank-blue-kit and a 2nd bracket plate"
-  },
-  {
-   "module": "crank-add-on",
-   "name": "Crank Add-On",
-   "variant": "1-stage",
-   "plates": [
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-grey-1st_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "crank-add-on",
-   "name": "Crank Add-On",
-   "variant": "2-stage",
-   "plates": [
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "crank-add-on",
-   "name": "Crank Add-On",
-   "variant": "3-stage",
-   "plates": [
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 2
-    },
-    {
-     "file": "crank-grey-3st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-grey-module-b_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb3-gc3_v2.3mf",
-     "times": 1
-    }
-   ],
-   "note": "HPB3, CSS and CS5 one short; the plan borrows omnibox-grey-module-b"
-  },
-  {
-   "module": "fan-add-on",
-   "name": "Fan Add-On",
-   "variant": "1-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-1st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb2_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "fan-add-on",
-   "name": "Fan Add-On",
-   "variant": "2-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-2st_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb1_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    }
-   ],
-   "note": "CS5 one short; the plan borrows crank-blue-kit"
-  },
-  {
-   "module": "fan-add-on",
-   "name": "Fan Add-On",
-   "variant": "3-stage",
-   "plates": [
-    {
-     "file": "fan-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "fan-grey-3st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    },
-    {
-     "file": "bracket-grey-hpb3-gc3_v2.3mf",
-     "times": 2
-    }
-   ],
-   "note": "leftovers HPB3 1, CS5 2, PS54 3; the plan borrows crank-blue-kit and a 2nd bracket plate"
-  },
-  {
-   "module": "omnibox-core",
-   "name": "Omnibox Core",
-   "variant": "standard",
-   "plates": [
-    {
-     "file": "omnibox-blue-core_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-grey-core_v1.3mf",
-     "times": 1
-    }
-   ]
-  },
-  {
-   "module": "omnibox-module",
-   "name": "Omnibox Module",
-   "variant": "standard",
-   "plates": [
-    {
-     "file": "omnibox-blue-core_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-grey-core_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-blue-module_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-grey-2st_v2.3mf",
-     "times": 1
-    },
-    {
-     "file": "stage-blue-2st_v4.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-grey-module-a_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "omnibox-grey-module-b_v1.3mf",
-     "times": 1
-    },
-    {
-     "file": "crank-blue-kit_v3.3mf",
-     "times": 1
-    }
-   ],
-   "note": "one copy of each leaves PL71 two short (estimated pin count); the plan borrows crank-blue-kit for its pins"
-  }
- ]
+  ]
 }

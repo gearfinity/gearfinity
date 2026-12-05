@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { makeZip } from "@/lib/zip";
 import { downloadBlob } from "@/lib/stl";
+import SizeToggle, { usePreviewSize } from "./SizeToggle";
 
 export interface PlateInfo {
   colour: string;
@@ -38,6 +39,7 @@ export default function PlatesPicker({ sets, plates }: { sets: PlateSet[]; plate
   const [variant, setVariant] = useState(variants[0]?.variant ?? "");
   const set = sets.find((s) => s.module === mod && s.variant === variant) ?? variants[0];
   const [busy, setBusy] = useState(false);
+  const [size, setSize] = usePreviewSize("plates");
 
   const totals = useMemo(() => {
     let minutes = 0, grams = 0, count = 0;
@@ -139,11 +141,39 @@ export default function PlatesPicker({ sets, plates }: { sets: PlateSet[]; plate
               One plate in this set comes from another module, to cover a few parts the module&apos;s own plates leave short.
             </p>
           )}
-          <ul className="mt-5 divide-y divide-white/10">
+          <div className="mt-5 flex justify-end">
+            <SizeToggle size={size} onChange={setSize} />
+          </div>
+          <ul className={size === "large" ? "mt-3 grid gap-4 sm:grid-cols-2" : "mt-3 divide-y divide-white/10"}>
             {set.plates.map((p) => {
-              const info = plates[p.file.replace(/\.3mf$/, "")];
+              const key = p.file.replace(/\.3mf$/, "");
+              const info = plates[key];
               return (
-                <li key={p.file} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid="plate-row">
+                <li
+                  key={p.file}
+                  className={
+                    size === "large"
+                      ? "flex flex-col gap-3 rounded-lg border border-white/10 p-3"
+                      : "flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between"
+                  }
+                  data-testid="plate-row"
+                >
+                  <div className={size === "large" ? "flex flex-col gap-3" : "flex min-w-0 items-start gap-4"}>
+                  <a
+                    href={`/previews/plates/${encodeURIComponent(key)}.webp`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`block shrink-0 overflow-hidden rounded-lg bg-[#15171c] ${size === "large" ? "aspect-[4/3] w-full" : "h-20 w-28"}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/previews/plates/${encodeURIComponent(key)}.webp`}
+                      alt={`3D view of plate ${key}`}
+                      loading="lazy"
+                      data-testid="plate-preview"
+                      className="h-full w-full object-contain"
+                    />
+                  </a>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       {info && (
@@ -159,10 +189,11 @@ export default function PlatesPicker({ sets, plates }: { sets: PlateSet[]; plate
                       </div>
                     )}
                   </div>
+                  </div>
                   <a
                     href={`/catalog/plates/${p.file}`}
                     download
-                    className="shrink-0 rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 hover:border-white/50"
+                    className="shrink-0 self-start rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 hover:border-white/50"
                   >
                     Download
                   </a>

@@ -1,0 +1,28 @@
+// Renders the card pictures in public/previews/ from the part STLs and plate 3MFs.
+// Run from webapp/ with playwright-core available: serve webapp/ on a port
+// (python3 -m http.server 8765), then node scripts/render-previews/render.mjs . http://localhost:8765
+import { chromium } from "playwright-core";
+import { readdirSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+const root = process.argv[2], base = process.argv[3];
+const out = join(root, "public", "previews");
+mkdirSync(join(out, "parts"), { recursive: true }); mkdirSync(join(out, "plates"), { recursive: true });
+const plates = JSON.parse(readFileSync(join(root, "data", "plates.json"), "utf-8")).plates;
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const p = await b.newPage({ viewport: { width: 800, height: 600 } });
+p.on("console", (m) => m.type() === "error" && console.log("console:", m.text()));
+await p.goto(`${base}/scripts/render-previews/render.html`); await p.waitForFunction(() => window.ready);
+const save = (f, d) => writeFileSync(f, Buffer.from(d.split(",")[1], "base64"));
+const seen = new Set();
+for (const f of readdirSync(join(root, "public/catalog/parts")).sort((a, b) => a.length - b.length || a.localeCompare(b))) {
+  if (!f.endsWith(".stl")) continue; const id = f.split("_")[0]; if (seen.has(id)) continue; seen.add(id);
+  try { save(join(out, "parts", `${id}.webp`), await p.evaluate(([u]) => window.renderPart(u, "#7f8cff"), [`/public/catalog/parts/${f}`])); }
+  catch (e) { console.log("FAIL part", f, String(e).slice(0, 200)); }
+}
+const col = { blue: "#4b60ca", grey: "#9a9ca3" };
+for (const f of readdirSync(join(root, "public/catalog/plates"))) {
+  const k = f.replace(/\.3mf$/, "");
+  try { save(join(out, "plates", `${k}.webp`), await p.evaluate(([u, c]) => window.renderPlate(u, c), [`/public/catalog/plates/${f}`, col[plates[k]?.colour] ?? "#9a9ca3"])); }
+  catch (e) { console.log("FAIL plate", f, String(e).slice(0, 200)); }
+}
+console.log("parts", seen.size); await b.close();

@@ -19,8 +19,9 @@ export default function AssemblePage() {
     <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10">
       <h1 className="text-3xl font-medium tracking-tight text-white">Build tool</h1>
       <p className="mt-3 max-w-3xl text-white/55">
-        Stack stages, cranks and fans along one shaft. Blocks join only where their interfaces match, and each joint
-        between two shaft sockets gets a drive shaft cut to the right length. Change a gap and the shaft follows.
+        Drag stages, cranks and fans into the build. While you drag, every spot shows whether the block fits there,
+        and why not when it doesn&apos;t. Each joint gets a drive shaft cut to the right length; change a gap and the
+        shaft follows.
       </p>
       <div className="mt-8">
         <BuildTool data={data} parts={parts} />

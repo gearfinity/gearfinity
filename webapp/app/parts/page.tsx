@@ -29,6 +29,7 @@ export default function PartsPage() {
             group: p.group,
             family: p.family,
             hasFile: !!p.file,
+            file: p.file,
             interfaces: p.interfaces.map((i) => i.name),
           }))}
         />
