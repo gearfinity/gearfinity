@@ -382,6 +382,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const loaded = useRef(new Map<string, Loaded>());
   const [, bump] = useState(0);
   const placedRef = useRef(placed);
@@ -1020,7 +1021,31 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
               {showAll ? "Hide connectors" : "Show connectors"}
             </button>
           </div>
-          {checking && <div className="absolute right-2 top-2 z-10 rounded bg-black/50 px-2 py-1 text-xs text-white/60">Checking fit...</div>}
+          {placed.length > 0 && (
+            <button
+              className={`absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                confirmClear ? "border-red-400 bg-red-500/80 text-white" : "border-red-400/60 bg-[#15171c]/80 text-red-200 hover:border-red-300 hover:text-white"
+              }`}
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  setTimeout(() => setConfirmClear(false), 3000);
+                  return;
+                }
+                setConfirmClear(false);
+                cancelPending();
+                setPlaced([]);
+                setSelected([]);
+                setAdjust(null);
+                setPending(null);
+              }}
+              data-testid="clear"
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+              {confirmClear ? "Click again to clear" : "Clear build"}
+            </button>
+          )}
+          {checking && <div className="absolute bottom-2 right-2 z-10 rounded bg-black/50 px-2 py-1 text-xs text-white/60">Checking fit...</div>}
         </div>
 
         <div className="mt-3 min-h-[2.5rem] space-y-2 text-sm" aria-live="polite">
@@ -1096,7 +1121,8 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
                     pending?.item.label === m.name ? "border-[#7f8cff] bg-[#4659BD]/30" : "border-white/10 bg-white/5 hover:border-white/30"
                   }`}
                 >
-                  <Pic id={m.parts[0].part} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/previews/groups/${m.id}.webp`} alt="" loading="lazy" draggable={false} className="h-12 w-12 shrink-0 select-none object-contain" />
                   <span className="min-w-0">
                     <span className="block text-sm text-white">{m.name}</span>
                     <span className="block text-xs text-white/45">{m.blurb}</span>
@@ -1231,20 +1257,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
             <button className={btnMain} disabled={!rows.length || busy} onClick={download} data-testid="download">
               Download STLs (zip)
             </button>
-            <button
-              className={btn}
-              disabled={!placed.length}
-              onClick={() => {
-                cancelPending();
-                setPlaced([]);
-                setSelected([]);
-                setAdjust(null);
-                setPending(null);
-              }}
-              data-testid="clear"
-            >
-              Clear
-            </button>
+
           </div>
         </section>
 

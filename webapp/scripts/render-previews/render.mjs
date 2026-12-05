@@ -14,6 +14,20 @@ p.on("console", (m) => m.type() === "error" && console.log("console:", m.text())
 await p.goto(`${base}/scripts/render-previews/render.html`); await p.waitForFunction(() => window.ready);
 const save = (f, d) => writeFileSync(f, Buffer.from(d.split(",")[1], "base64"));
 const seen = new Set();
+const fileOf = {};
+for (const f of readdirSync(join(root, "public/catalog/parts")).sort((a, b) => a.length - b.length || a.localeCompare(b))) {
+  const id = f.split("_")[0]; if (f.endsWith(".stl") && !fileOf[id]) fileOf[id] = f;
+}
+if (process.argv[4] === "groups") {
+  // Group pictures only: node render.mjs . http://localhost:8765 groups
+  mkdirSync(join(out, "groups"), { recursive: true });
+  for (const m of JSON.parse(readFileSync(join(root, "data", "build-modules.json"), "utf-8")).modules) {
+    const items = m.parts.filter((x) => fileOf[x.part]).map((x, i) => ({ url: `/public/catalog/parts/${fileOf[x.part]}`, matrix: x.matrix, shade: i % 2 }));
+    try { save(join(out, "groups", `${m.id}.webp`), await p.evaluate(([it]) => window.renderGroup(it, ["#7f8cff", "#b4bcff"]), [items])); console.log("group", m.id, items.length); }
+    catch (e) { console.log("FAIL group", m.id, String(e).slice(0, 200)); }
+  }
+  await b.close(); process.exit(0);
+}
 for (const f of readdirSync(join(root, "public/catalog/parts")).sort((a, b) => a.length - b.length || a.localeCompare(b))) {
   if (!f.endsWith(".stl")) continue; const id = f.split("_")[0]; if (seen.has(id)) continue; seen.add(id);
   try { save(join(out, "parts", `${id}.webp`), await p.evaluate(([u]) => window.renderPart(u, "#7f8cff"), [`/public/catalog/parts/${f}`])); }

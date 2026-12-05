@@ -49,13 +49,6 @@ MODULES = [
         "parts": ["PGC5MT", "PCB5", "PCT5", "PGSB62", "PL71", "PSC", "PS54", "DS5O"],
     },
     {
-        "id": "planetary-stage-bare",
-        "name": "Stage without covers",
-        "blurb": "Core and carriers only. Add your own covers and shaft.",
-        "scene": "cfg_planetary_stage_single",
-        "parts": ["PGC5MT", "PCB5", "PCT5", "PGSB62", "PL71"],
-    },
-    {
         "id": "crank",
         "name": "Crank",
         "blurb": "Crank plate, crank shaft, sleeve and handle.",

@@ -52,5 +52,21 @@ window.renderPlate = async (url, color) => {
   scene.add(wrap);
   return frame(scene, wrap, new THREE.Vector3(0.0, 1.0, 0.75), 0.7);
 };
+// A ready-made group: each part STL placed by its 4x4 row-major matrix from data/build-modules.json.
+window.renderGroup = async (items, colors) => {
+  const scene = new THREE.Scene(); lights(scene);
+  const holder = new THREE.Group();
+  const cache = {};
+  let i = 0;
+  for (const it of items) {
+    if (!cache[it.url]) { const g = new STLLoader().parse(await (await fetch(it.url)).arrayBuffer()); g.computeVertexNormals(); cache[it.url] = g; }
+    const m = new THREE.Mesh(cache[it.url], new THREE.MeshStandardMaterial({ color: colors[it.shade ?? (i % colors.length)], roughness: 0.55, metalness: 0.05 }));
+    const mx = new THREE.Matrix4(); mx.set(...it.matrix);
+    m.matrixAutoUpdate = false; m.matrix.copy(mx); holder.add(m); i++;
+  }
+  holder.rotation.x = -Math.PI / 2; holder.updateMatrixWorld(true);
+  const wrap = new THREE.Group(); wrap.add(holder); scene.add(wrap);
+  return frame(scene, wrap, new THREE.Vector3(0.55, 0.45, 0.7), 0.66);
+};
 window.ready = true;
 </script></body></html>
