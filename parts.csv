@@ -227,3 +227,18 @@ HG,,1,Grip Handle Half,"Knurled grip half for the omnibox's bottom handle (120 m
 - Infill: any/5%
 - Layer height: 0.2 mm
 - Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/HG_grip_handle_half.STL
+PCP2,,1,"Port Crank Plate, 2-row","Mounts a crank on the omnibox top port: 70 x 60 x 5 mm, 10 pin sockets in two rows (plate pinhole profile v2). Omnibox v2, 4 Dec 2026 (source model: thingiverse/Planetary_gear/port_crank_plate.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none
+- Orientation: flat back down, cone up",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/PCP2_port_crank_plate_2row.STL
+PCP1,,1,"Port Crank Plate, 1-row","Mounts a crank on an omnibox side port: 52.5 x 60 x 5 mm, 5 pin sockets in one row (plate pinhole profile v2), cone trimmed flush with the plate edge. Omnibox v2, 4 Dec 2026 (source model: thingiverse/Planetary_gear/port_crank_plate_side.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none
+- Orientation: flat back down, cone up",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/PCP1_port_crank_plate_1row.STL
+BDS15C,,1,"Bevel Drive Shaft, 15-tooth, crank end","Double-ended shaft for the omnibox port cranks: keys a 15-tooth bevel gear at one end and a CS5 crank shaft at the other. 59.4 mm, no collar. Omnibox v2, 4 Dec 2026 (source model: thingiverse/Planetary_gear/bevel_drive_shaft_15_long_nocollar.SLDPRT, shortened 1 mm).","- Infill: 100%
+- Layer height: 0.28 mm
+- Supports: none
+- Orientation: lying on its long flat",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BDS15C_bevel_drive_shaft.STL
+BSS20,,1,"Bevel Stage Spacer, 20-tooth","55 mm disc, 4.5 mm thick, with a triangle hole; sits between a 20-tooth bevel gear and a planetary stage. Omnibox v2, 4 Dec 2026 (source model: thingiverse/Planetary_gear/bevel_planetary_spacer.SLDPRT).","- Infill: 5%
+- Layer height: 0.28 mm
+- Supports: none",https://github.com/gearfinity/gearfinity/blob/main/_all_parts/BSS20_bevel_stage_spacer.STL

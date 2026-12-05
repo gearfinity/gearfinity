@@ -1,0 +1,560 @@
+{
+ "version": 1,
+ "about": "The connections Gearfinity parts make with each other. Each interface has a male side and a female side; a part lists the interfaces it carries. 'verified' is true where the dimension was measured from the official part files; false where the pairing is inferred from names and assemblies and still needs a check. The configurator's build tool connects parts only through these.",
+ "interfaces": {
+  "shaft5": {
+   "name": "5:1 drive shaft",
+   "summary": "The rounded-triangle shaft every 5:1 stage, bevel gear and crank turns on.",
+   "male": "shaft (profile 11.23 x 11.5 mm)",
+   "female": "shaft socket (0.2 mm clearance a side)",
+   "dims": {
+    "profile": [
+     [
+      -5.019,
+      -4
+     ],
+     [
+      5.019,
+      -4
+     ],
+     [
+      5.615,
+      -1.725
+     ],
+     [
+      0.289,
+      7.5
+     ],
+     [
+      -0.289,
+      7.5
+     ],
+     [
+      -5.615,
+      -1.725
+     ]
+    ],
+    "socket_profile": [
+     [
+      7.275,
+      -4.2
+     ],
+     [
+      0,
+      8.4
+     ],
+     [
+      -7.275,
+      -4.2
+     ]
+    ]
+   },
+   "source": "design-kit gearfinity_b3d.py SHAFT_PROFILE / SHAFT_SOCKET_PROFILE; matches the DS5 shaft sections (11.23 x 11.5 mm, 78.65 mm2)",
+   "verified": true
+  },
+  "pin-short": {
+   "name": "Short pin socket",
+   "summary": "Joins plates, covers and brackets with a short snap pin.",
+   "male": "short pin (PS54, PS56, PS58)",
+   "female": "plate pin socket (bore radius 2.65 mm, lip radius 3.15 mm)",
+   "source": "plate_pinhole_profile v1/v2, measured 4 Dec 2026",
+   "verified": true
+  },
+  "pin-long": {
+   "name": "Long pin socket",
+   "summary": "The long pins that hold planet carriers and handle plates together.",
+   "male": "long pin (PL67, PL69, PL71)",
+   "female": "planet pin socket (bore radius 3.15 mm, 24 mm deep)",
+   "source": "planet_pinhole_profile, measured 4 Dec 2026",
+   "verified": true
+  },
+  "stage-face": {
+   "name": "100 mm stage face",
+   "summary": "The square face a planetary stage stacks on: 100 x 100 mm, four corner pins about 42.4 mm off centre.",
+   "male": "stage face",
+   "female": "stage face",
+   "symmetric": true,
+   "source": "PSC sockets at 42.4; CP corner sockets at 42.43; stage plates 100 x 100",
+   "verified": true
+  },
+  "cover-edge8": {
+   "name": "Cover edge pattern",
+   "summary": "The 105 mm cover pattern: eight edge pins (48.5 / 27.5 mm) joining covers, crank plates and the fan cage.",
+   "male": "cover edge",
+   "female": "cover edge",
+   "symmetric": true,
+   "source": "CP 8 edge sockets at 48.5/27.5; GC1, GC2, GC3, FC, FF edge-8 pattern",
+   "verified": true
+  },
+  "bevel-port": {
+   "name": "Omnibox port",
+   "summary": "A port on the Omnibox cube: a stage, a port crank plate or a cap mounts here, driven by a 15- or 20-tooth bevel gear.",
+   "male": "port mount",
+   "female": "cube port",
+   "source": "omnibox v2 assembly: BSS20 sits between a 20-tooth bevel gear and a stage; PCP1/PCP2 mount on the side and top ports",
+   "verified": false
+  },
+  "crank-bore": {
+   "name": "Crank bore",
+   "summary": "The bore in a crank plate's boss that the crank shaft turns in, lined by the crank shaft sleeve.",
+   "male": "crank shaft / sleeve",
+   "female": "crank plate boss",
+   "source": "CP crank cone (design kit crank_cone); CSS crank shaft sleeve",
+   "verified": false
+  },
+  "shaft-tip": {
+   "name": "Shaft snap tip",
+   "summary": "The small key on a drive shaft's end (5.8 x 4.3 mm) that seats the shaft in the next part.",
+   "male": "snap tip",
+   "female": "tip seat",
+   "source": "measured on DS5O, DS5I, DS5IL, BDS15 ends: 5.8 x 4.3 mm section",
+   "verified": false
+  }
+ },
+ "parts": {
+  "DS5O": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "DS5OL": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "DS5I": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "DS5IL": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "DS5ILT": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "DS5B": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "BDS15": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "BDS20": [
+   [
+    "shaft5",
+    "male"
+   ]
+  ],
+  "BDS15C": [
+   [
+    "shaft5",
+    "male"
+   ],
+   [
+    "shaft-tip",
+    "male"
+   ]
+  ],
+  "PGC5M": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "PGC5MT": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "PGC5O": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "PGC5OT": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "PCT5": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "pin-long",
+    "female"
+   ]
+  ],
+  "PCB5": [
+   [
+    "pin-long",
+    "female"
+   ]
+  ],
+  "BG15D": [
+   [
+    "shaft5",
+    "female"
+   ]
+  ],
+  "BG20D": [
+   [
+    "shaft5",
+    "female"
+   ]
+  ],
+  "CS5": [
+   [
+    "shaft5",
+    "female"
+   ],
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "crank-bore",
+    "male"
+   ]
+  ],
+  "CSS": [
+   [
+    "crank-bore",
+    "male"
+   ]
+  ],
+  "CP": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ],
+   [
+    "crank-bore",
+    "female"
+   ]
+  ],
+  "PSC": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "GC1": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ]
+  ],
+  "GC2": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ]
+  ],
+  "GC3": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ]
+  ],
+  "FC": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ]
+  ],
+  "FF": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "cover-edge8",
+    "both"
+   ]
+  ],
+  "HP1": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "pin-long",
+    "female"
+   ]
+  ],
+  "HP2": [
+   [
+    "pin-short",
+    "female"
+   ]
+  ],
+  "HP3": [
+   [
+    "pin-short",
+    "female"
+   ],
+   [
+    "pin-long",
+    "female"
+   ]
+  ],
+  "HPB3": [
+   [
+    "pin-short",
+    "female"
+   ]
+  ],
+  "PS54": [
+   [
+    "pin-short",
+    "male"
+   ]
+  ],
+  "PS56": [
+   [
+    "pin-short",
+    "male"
+   ]
+  ],
+  "PS58": [
+   [
+    "pin-short",
+    "male"
+   ]
+  ],
+  "PL67": [
+   [
+    "pin-long",
+    "male"
+   ]
+  ],
+  "PL69": [
+   [
+    "pin-long",
+    "male"
+   ]
+  ],
+  "PL71": [
+   [
+    "pin-long",
+    "male"
+   ]
+  ],
+  "BCF": [
+   [
+    "bevel-port",
+    "female"
+   ]
+  ],
+  "BSS20": [
+   [
+    "bevel-port",
+    "male"
+   ],
+   [
+    "stage-face",
+    "both"
+   ]
+  ],
+  "PCP1": [
+   [
+    "bevel-port",
+    "male"
+   ],
+   [
+    "pin-short",
+    "female"
+   ]
+  ],
+  "PCP2": [
+   [
+    "bevel-port",
+    "male"
+   ],
+   [
+    "pin-short",
+    "female"
+   ]
+  ],
+  "BCC": [
+   [
+    "bevel-port",
+    "male"
+   ]
+  ],
+  "FP5CC": [
+   [
+    "shaft5",
+    "female"
+   ]
+  ],
+  "FP5C": [
+   [
+    "shaft5",
+    "female"
+   ]
+  ]
+ },
+ "seats": {
+  "_about": "How far a 5:1 drive shaft reaches into each block's socket from the face where two blocks meet, by the kind of shaft end. Measured from the official SolidWorks assemblies (web/scenes cfg_*.json): with no gap, the sum of the two seats is the official shaft length.",
+  "stage-top": {
+   "name": "stage output (planet carrier)",
+   "flange": 20.25,
+   "tip": 19.5
+  },
+  "stage-bottom": {
+   "name": "stage input (sun gear)",
+   "tip": 4.5,
+   "flange": 3.5
+  },
+  "crank": {
+   "name": "crank shaft",
+   "flange": 20.25,
+   "tip": 20.8
+  },
+  "fan": {
+   "name": "fan prop hub",
+   "tip": 48.5
+  },
+  "open": {
+   "name": "free shaft end (your own project)"
+  }
+ },
+ "joints": {
+  "_about": "Which shaft design fills each joint and which end goes where. lengthAtNoGap reproduces the official part; 'protrude' joints end in open air and the user sets how far the shaft sticks out.",
+  "crank>stage-bottom": {
+   "kind": "lockable-flange",
+   "lower": "flange",
+   "upper": "tip",
+   "official": "DS5OL",
+   "lengthAtNoGap": 24.75
+  },
+  "stage-top>stage-bottom": {
+   "kind": "normal-flange",
+   "lower": "flange",
+   "upper": "tip",
+   "official": "DS5O",
+   "lengthAtNoGap": 24.75
+  },
+  "stage-top>crank": {
+   "kind": "lockable-double",
+   "lower": "tip",
+   "upper": "tip",
+   "official": "DS5IL",
+   "lengthAtNoGap": 40.3
+  },
+  "stage-top>fan": {
+   "kind": "normal-double",
+   "lower": "tip",
+   "upper": "tip",
+   "official": "DS5I",
+   "lengthAtNoGap": 68.0
+  },
+  "open>stage-bottom": {
+   "kind": "normal-flange",
+   "lower": "protrude",
+   "upper": "flange",
+   "official": "DS5O",
+   "protrudeDefault": 21.25
+  },
+  "stage-top>open": {
+   "kind": "normal-flange",
+   "lower": "flange",
+   "upper": "protrude",
+   "official": "DS5O",
+   "protrudeDefault": 4.5
+  }
+ }
+}

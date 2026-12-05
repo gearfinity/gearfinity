@@ -66,3 +66,29 @@ omnibox_module,CH1,Crank Handle
 omnibox_module,CP,Crank Plate
 omnibox_module,CS5,Crank Shaft
 omnibox_module,CSS,Crank Shaft Sleeve
+omnibox_core,BCF,Bevel Cube Frame
+omnibox_core,BG20D,Bevel Gear 20-tooth drive
+omnibox_core,BG15D,Bevel Gear 15-tooth drive
+omnibox_core,BGS15,Bevel Gear Sleeve, 15-tooth
+omnibox_core,BSP15,Bevel Spacer, 15-tooth
+omnibox_core,BDS15,Bevel Drive Shaft, 15-tooth
+omnibox_core,BDS15C,Bevel Drive Shaft, 15-tooth, crank end
+omnibox_core,PCP2,Port Crank Plate, 2-row
+omnibox_core,PCP1,Port Crank Plate, 1-row
+omnibox_core,CS5,Crank Shaft
+omnibox_core,CSS,Crank Shaft Sleeve
+omnibox_core,CH2,Crank Handle
+omnibox_core,PS54,Pin - short
+omnibox_v2_module,BSS20,Bevel Stage Spacer, 20-tooth
+omnibox_v2_module,GC1,Gearbox Cover
+omnibox_v2_module,CP,Crank Plate
+omnibox_v2_module,HP3,Handle Plate
+omnibox_v2_module,HPB3,Handle Plate Bracket
+omnibox_v2_module,CSS,Crank Shaft Sleeve
+omnibox_v2_module,CH2,Crank Handle
+omnibox_v2_module,CS5,Crank Shaft
+omnibox_v2_module,DS5OL,Drive Shaft - output
+omnibox_v2_module,DS5IL,Drive Shaft - input
+omnibox_v2_module,H,Handle Half
+omnibox_v2_module,PS54,Pin - short
+omnibox_v2_module,PL71,Pin - long

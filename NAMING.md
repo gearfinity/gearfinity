@@ -155,6 +155,7 @@ ID  =  FAMILY [PRIMARY] [SEGMENT...] [ "-" REV ]
 | `S` / `L` | pin size: short / long |
 | `D` / `N` | gear role: drive / driven |
 | `B` | bevel-interface variant of a crank or drive part (`CS5B`, `DS5B`, `CSSB`) *(proposed)* |
+| `C` (bevel drive shafts) | crank end: the shaft also keys a CS5 crank shaft at its far end (`BDS15C`) |
 
 ---
 
@@ -195,6 +196,8 @@ ID  =  FAMILY [PRIMARY] [SEGMENT...] [ "-" REV ]
 | Bevel Cube Cap *(proposed)* | `BCC` | `BCC` | (single) |
 | Bevel Cube Frame *(proposed)* | `BCF` | `BCF` | (single) |
 | Grip Handle (half) *(proposed)* | `HG` | `HG` | (single) |
+| Port Crank Plate | `PCP` | `PCP<pin rows>` | `PCP2` = top-port plate, 2 rows of sockets · `PCP1` = side-port plate, 1 row |
+| Bevel Stage Spacer | `BSS` | `BSS<teeth>` | `BSS20` = spacer between a 20-tooth bevel gear and a planetary stage |
 
 ### Per-family defaults (omitted from the ID)
 

@@ -64,6 +64,18 @@ export default function RootLayout({
             <Link href="/build/fan" className="hover:text-white">
               Fan
             </Link>
+            <Link href="/parts" className="hover:text-white">
+              Parts
+            </Link>
+            <Link href="/plates" className="hover:text-white">
+              Plates
+            </Link>
+            <Link href="/shaft" className="hover:text-white">
+              Shafts
+            </Link>
+            <Link href="/assemble" className="hover:text-white">
+              Build
+            </Link>
             <a
               href="https://github.com/gearfinity/gearfinity"
               target="_blank"

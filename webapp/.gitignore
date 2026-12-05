@@ -43,6 +43,7 @@ next-env.d.ts
 # synced from the pipeline (scripts/sync-data.mjs) - regenerate, don't commit
 /public/scenes/
 /public/parts/
+/public/catalog/
 /data/
 
 .vercel
