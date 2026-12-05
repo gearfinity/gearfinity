@@ -5,7 +5,7 @@
 // in lib/build3d (connectors) and lib/collide (intersection check); this file is
 // the scene and the controls.
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { acceleratedRaycast } from "three-mesh-bvh";
@@ -65,6 +65,9 @@ const MARKER_COLOR: Record<string, number> = {
   "pin-long-pattern": 0xf472b6,
 };
 const RED = new THREE.Color("#e5484d");
+/** how a placed part is drawn: normal, see-through, or not at all */
+export type Look = "solid" | "ghost" | "hidden";
+const GHOST_OPACITY = 0.22;
 
 // ---------------------------------------------------------------- geometry
 interface Loaded {
@@ -240,9 +243,20 @@ class BuildScene {
     this.dirty = true;
   }
 
-  paint(selected: Set<number>, colliding: Set<number>) {
+  paint(selected: Set<number>, colliding: Set<number>, look: Record<number, Look> = {}) {
     for (const [uid, m] of this.meshes) {
       const mat = m.material as THREE.MeshStandardMaterial;
+      const lk = look[uid] ?? "solid";
+      m.visible = lk !== "hidden";
+      m.userData.look = lk;
+      const ghost = lk === "ghost";
+      if (mat.transparent !== ghost) {
+        mat.transparent = ghost;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = ghost ? GHOST_OPACITY : 1;
+      mat.depthWrite = !ghost;
+      m.renderOrder = ghost ? 1 : 0;
       if (colliding.has(uid)) mat.color.copy(RED);
       else mat.color.set(m.userData.color as string);
       mat.emissive.set(selected.has(uid) ? 0x1f4fd8 : 0x000000);
@@ -303,14 +317,18 @@ class BuildScene {
     });
     if (best >= 0) return { marker: best };
     this.raycaster.setFromCamera(new THREE.Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
-    const hits = this.raycaster.intersectObjects([...this.meshes.values()], false);
-    return hits.length ? { uid: hits[0].object.userData.uid as number } : null;
+    // hidden parts can't be hit; a see-through part is only hit when no solid part is under the pointer
+    const hits = this.raycaster.intersectObjects([...this.meshes.values()].filter((m) => m.visible), false);
+    const hit = hits.find((h) => h.object.userData.look !== "ghost") ?? hits[0];
+    return hit ? { uid: hit.object.userData.uid as number } : null;
   }
 
   fit() {
     this.scene.updateMatrixWorld(true);
     const box = new THREE.Box3();
+    const anyShown = [...this.meshes.values()].some((o) => o.visible);
     for (const m of this.meshes.values()) {
+      if (anyShown && !m.visible) continue;
       m.geometry.computeBoundingBox();
       box.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrix).applyMatrix4(this.root.matrixWorld));
     }
@@ -368,6 +386,62 @@ function Pic({ id, className = "h-12 w-12" }: { id: string; className?: string }
   );
 }
 
+const LOOKS: { lk: Look; label: string; icon: ReactNode }[] = [
+  {
+    lk: "solid",
+    label: "Shown",
+    icon: (
+      <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    ),
+  },
+  {
+    lk: "ghost",
+    label: "Transparent",
+    icon: (
+      <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2.5">
+        <rect x="4" y="4" width="16" height="16" rx="3" />
+      </svg>
+    ),
+  },
+  {
+    lk: "hidden",
+    label: "Hidden",
+    icon: (
+      <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M2 12s3.5-7 10-7c2 0 3.7.6 5.1 1.5M22 12s-3.5 7-10 7c-2 0-3.7-.6-5.1-1.5" />
+        <path d="M3 3l18 18" />
+      </svg>
+    ),
+  },
+];
+
+/** Shown / Transparent / Hidden; value null means the parts differ */
+function LookSwitch({ value, onChange, compact = false, className = "", testid }: { value: Look | null; onChange: (lk: Look) => void; compact?: boolean; className?: string; testid: string }) {
+  return (
+    <div role="group" aria-label="Visibility" className={`inline-flex overflow-hidden rounded-lg border border-white/15 ${className}`} data-testid={testid} data-value={value ?? "mixed"}>
+      {LOOKS.map(({ lk, label, icon }) => (
+        <button
+          key={lk}
+          title={label}
+          aria-label={label}
+          aria-pressed={value === lk}
+          onClick={() => onChange(lk)}
+          data-testid={`${testid}-${lk}`}
+          className={`flex items-center gap-1.5 ${compact ? "px-1.5 py-1" : "px-2.5 py-1.5 text-sm"} ${
+            value === lk ? "bg-[#4659BD] text-white" : "text-white/60 hover:bg-white/10 hover:text-white"
+          } ${lk !== "solid" ? "border-l border-white/15" : ""}`}
+        >
+          {icon}
+          {!compact && label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Builder3D({ parts, types, modules, groups }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BuildScene | null>(null);
@@ -383,6 +457,22 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [look, setLook] = useState<Record<number, Look>>({});
+  /** set the look of these parts; "solid" just drops the entry */
+  const applyLook = (uids: number[], lk: Look) =>
+    setLook((cur) => {
+      const next = { ...cur };
+      for (const u of uids) {
+        if (lk === "solid") delete next[u];
+        else next[u] = lk;
+      }
+      return next;
+    });
+  /** the shared look of these parts, or null when they differ */
+  const lookOf = (uids: number[]): Look | null => {
+    const set = new Set(uids.map((u) => look[u] ?? "solid"));
+    return set.size === 1 ? [...set][0] : null;
+  };
   const loaded = useRef(new Map<string, Loaded>());
   const [, bump] = useState(0);
   const placedRef = useRef(placed);
@@ -477,7 +567,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
   const collidingSet = useMemo(() => new Set(colliding.flat()), [colliding]);
 
   useEffect(() => {
-    sceneRef.current?.paint(new Set(selected), collidingSet);
+    sceneRef.current?.paint(new Set(selected), collidingSet, look);
   });
 
   // ---- markers
@@ -826,12 +916,14 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
 
   // ---- parts list and download
   const rows = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; qty: number; custom?: CustomShaft; file: string }>();
+    const map = new Map<string, { id: string; name: string; qty: number; custom?: CustomShaft; file: string; uids: number[] }>();
     for (const p of placed) {
       const key = p.custom ? `${p.partId}~${p.custom.length}` : p.partId;
       const r = map.get(key);
-      if (r) r.qty++;
-      else map.set(key, { id: p.partId, name: parts[p.partId]?.name ?? p.partId, qty: 1, custom: p.custom, file: p.file });
+      if (r) {
+        r.qty++;
+        r.uids.push(p.uid);
+      } else map.set(key, { id: p.partId, name: parts[p.partId]?.name ?? p.partId, qty: 1, custom: p.custom, file: p.file, uids: [p.uid] });
     }
     return [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
   }, [placed, parts]);
@@ -915,6 +1007,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
           m: p.matrix.elements.map((e) => Math.round(e * 1000) / 1000),
         })),
         colliding,
+        look,
         checking,
         selected,
         pending: pending ? pending.item.label : null,
@@ -949,6 +1042,8 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         setAdjust(null);
         setSelected(uids);
       },
+      pick: (x: number, y: number) => sceneRef.current?.pick(x, y) ?? null,
+      meshes: () => Object.fromEntries([...(sceneRef.current?.meshes ?? new Map()).entries()].map(([u, m]) => [u, { visible: m.visible, opacity: (m.material as THREE.MeshStandardMaterial).opacity }])),
       colors: () => [...(sceneRef.current?.meshes.values() ?? [])].map((m) => (m.material as THREE.MeshStandardMaterial).color.getHexString()),
       view: (x: number, y: number, z: number) => {
         const s = sceneRef.current;
@@ -1034,6 +1129,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
                 }
                 setConfirmClear(false);
                 cancelPending();
+                setLook({});
                 setPlaced([]);
                 setSelected([]);
                 setAdjust(null);
@@ -1171,6 +1267,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
                   </button>
                 </div>
               )}
+              <LookSwitch value={lookOf(selected)} onChange={(lk) => applyLook(selected, lk)} className="mt-3" testid="look" />
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className={btn} onClick={startMove} data-testid="move">
                   Move
@@ -1227,21 +1324,44 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         </section>
 
         <section className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="parts-list">
-          <h2 className="text-xs uppercase tracking-wide text-white/40">Parts in this build</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs uppercase tracking-wide text-white/40">Parts in this build</h2>
+            {placed.some((p) => look[p.uid]) && (
+              <button className="text-xs text-[#9aa8ff] hover:underline" onClick={() => setLook({})} data-testid="show-all-parts">
+                Show all
+              </button>
+            )}
+          </div>
           {!rows.length && <p className="mt-2 text-white/45">Nothing yet.</p>}
           <ul className="mt-2 space-y-1">
             {rows.map((r) => (
-              <li key={`${r.id}~${r.custom?.length ?? ""}`} className="flex items-baseline justify-between gap-2" data-testid="parts-row">
-                <span className="min-w-0 truncate">
+              <li
+                key={`${r.id}~${r.custom?.length ?? ""}`}
+                className={`flex items-center justify-between gap-2 rounded px-1 ${r.uids.every((u) => selected.includes(u)) ? "bg-[#4659BD]/25" : ""}`}
+                data-testid="parts-row"
+                data-look={lookOf(r.uids) ?? "mixed"}
+              >
+                <span className={`min-w-0 flex-1 py-0.5 leading-tight ${lookOf(r.uids) === "hidden" ? "opacity-45" : ""}`}>
                   <Link href={`/parts/${r.id}`} className="font-mono text-xs text-[#9aa8ff] hover:underline">
                     {r.id}
                   </Link>{" "}
-                  <span className="text-white/60">
+                  <button
+                    className="inline text-left text-white/60 hover:text-white"
+                    title="Select these in the build"
+                    onClick={() => {
+                      setAdjust(null);
+                      setSelected(r.uids);
+                    }}
+                    data-testid="parts-row-select"
+                  >
                     {r.name}
                     {r.custom ? `, ${r.custom.length} mm` : ""}
-                  </span>
+                  </button>
                 </span>
-                <span className="shrink-0 text-white">x{r.qty}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="text-white">x{r.qty}</span>
+                  <LookSwitch value={lookOf(r.uids)} onChange={(lk) => applyLook(r.uids, lk)} compact testid="row-look" />
+                </span>
               </li>
             ))}
           </ul>
