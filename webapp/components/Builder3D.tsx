@@ -421,7 +421,7 @@ const LOOKS: { lk: Look; label: string; icon: ReactNode }[] = [
 /** Shown / Transparent / Hidden; value null means the parts differ */
 function LookSwitch({ value, onChange, compact = false, className = "", testid }: { value: Look | null; onChange: (lk: Look) => void; compact?: boolean; className?: string; testid: string }) {
   return (
-    <div role="group" aria-label="Visibility" className={`inline-flex overflow-hidden rounded-lg border border-white/15 ${className}`} data-testid={testid} data-value={value ?? "mixed"}>
+    <div role="group" aria-label="Visibility" className={`${compact ? "inline-flex" : "flex w-full"} overflow-hidden rounded-lg border border-white/15 ${className}`} data-testid={testid} data-value={value ?? "mixed"}>
       {LOOKS.map(({ lk, label, icon }) => (
         <button
           key={lk}
@@ -430,7 +430,7 @@ function LookSwitch({ value, onChange, compact = false, className = "", testid }
           aria-pressed={value === lk}
           onClick={() => onChange(lk)}
           data-testid={`${testid}-${lk}`}
-          className={`flex items-center gap-1.5 ${compact ? "px-1.5 py-1" : "px-2.5 py-1.5 text-sm"} ${
+          className={`flex items-center justify-center ${compact ? "px-1.5 py-1" : "min-w-0 flex-1 flex-col gap-0.5 px-1 py-1.5 text-xs"} ${
             value === lk ? "bg-[#4659BD] text-white" : "text-white/60 hover:bg-white/10 hover:text-white"
           } ${lk !== "solid" ? "border-l border-white/15" : ""}`}
         >
