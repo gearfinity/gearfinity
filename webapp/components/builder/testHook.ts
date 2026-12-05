@@ -1,6 +1,7 @@
 // window.__gfBuild: the hook the Playwright checks drive the build tool through.
 import * as THREE from "three";
 import type { Placed } from "@/lib/build3d";
+import type { BuildDoc } from "@/lib/doc";
 import { nested, type BuildTree } from "@/lib/tree";
 import type { BuildScene, Look } from "./BuildScene";
 import type { Adjust, Pending } from "./types";
@@ -9,6 +10,8 @@ export interface TestHookContext {
   sceneRef: { current: BuildScene | null };
   placedRef: { current: Placed[] };
   colliding: [number, number][];
+  /** connector pairs joined in the build */
+  mates: number;
   look: Record<number, Look>;
   checking: boolean;
   selected: number[];
@@ -26,6 +29,12 @@ export interface TestHookContext {
   dissolve: (asmId: string) => void;
   loadRaw: (list: { part: string; matrix: number[] }[]) => void;
   select: (uids: number[]) => void;
+  /** the build as a document (lib/doc), loading one, and its share link */
+  doc: () => BuildDoc;
+  load: (doc: unknown) => Promise<void>;
+  shareUrl: () => Promise<string>;
+  library: () => { id: string; tier: string; name: string; parts: number; top: string[]; raw: { part: string; matrix: number[] }[] }[];
+  store: () => unknown;
 }
 
 export function makeTestHook(c: TestHookContext) {
@@ -43,6 +52,7 @@ export function makeTestHook(c: TestHookContext) {
         m: p.matrix.elements.map((e) => Math.round(e * 1000) / 1000),
       })),
       colliding: c.colliding,
+      mates: c.mates,
       look: c.look,
       checking: c.checking,
       selected: c.selected,
@@ -83,6 +93,11 @@ export function makeTestHook(c: TestHookContext) {
     /** hidden parts drawn see-through because they are hovered */
     revealMeshes: () => (sc()?.revealMeshes() ?? []).map((m) => ({ visible: m.visible, opacity: (m.material as THREE.MeshStandardMaterial).opacity })),
     hoverAt: c.hoverAt,
+    doc: c.doc,
+    load: c.load,
+    shareUrl: c.shareUrl,
+    library: c.library,
+    store: c.store,
     expandAll: c.expandAll,
     collapseAll: c.collapseAll,
     group: c.group,

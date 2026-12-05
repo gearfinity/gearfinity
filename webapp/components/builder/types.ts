@@ -1,5 +1,14 @@
 // Shared types of the build tool component files.
 import type { Candidate, ConnectorDef, PendingItem, Placed, WorldConn } from "@/lib/build3d";
+import type { BuildDoc } from "@/lib/doc";
+import type { TplNode } from "@/lib/tree";
+
+/** One entry of the library (data/assemblies.json), or an assembly the user saved. */
+export interface LibEntry {
+  id: string;
+  tier: "module" | "group" | "block" | "mine";
+  doc: BuildDoc;
+}
 
 export interface TrayPart {
   id: string;
@@ -20,6 +29,9 @@ export interface Pending {
   sticky: boolean;
   /** library id of a ready-made group, kept on the tree assembly it becomes */
   src?: string;
+  /** the assembly's inner tree, and the template number (DocPart.u) of each item part */
+  tpl?: TplNode[];
+  tplU?: number[];
 }
 
 export interface Adjust {

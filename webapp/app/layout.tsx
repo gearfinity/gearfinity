@@ -102,7 +102,10 @@ export default function RootLayout({
             ))}
           </div>
           <div className="mt-4 text-xs text-white/35">
-            © Gearfinity. All rights reserved. · Free and open source.
+            © Gearfinity. All rights reserved. · Free and open source. ·{" "}
+            <Link href="/privacy" className="hover:text-white">Privacy</Link> ·{" "}
+            <Link href="/terms" className="hover:text-white">Terms</Link> ·{" "}
+            <Link href="/teachers" className="hover:text-white">Teachers</Link>
           </div>
         </footer>
       </body>

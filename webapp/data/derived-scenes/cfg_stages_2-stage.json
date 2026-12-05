@@ -1,0 +1,1280 @@
+{
+ "name": "stages_2-stage",
+ "drive": "carrier",
+ "direction": 1,
+ "parts": [
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.173648,
+    0.984808,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.984808,
+    0.173648,
+    0.0,
+    0.035436,
+    -0.037413,
+    0.0205
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "planetary_stage_core_mock_display-sun.SLDPRT",
+   "url": "parts/planetary_stage_core_mock_display-sun.glb",
+   "transform": [
+    -0.873308,
+    0.487169,
+    0.0,
+    0.487169,
+    0.873308,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0205
+   ],
+   "kin": {
+    "role": "sun",
+    "stage": 0
+   }
+  },
+  {
+   "src": "DS5O_drive_shaft.SLDPRT",
+   "url": "parts/DS5O_drive_shaft.glb",
+   "transform": [
+    0.317181,
+    -0.948365,
+    0.0,
+    -0.948365,
+    -0.317181,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0045
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.10548453372061253,
+    -0.06212600225007534,
+    -0.014500000018626651
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 0,
+    "center": [
+     -0.02579,
+     -0.008626,
+     0.012999999832361737
+    ]
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.059329533720612525,
+    -0.07152200225007534,
+    -0.014500000018626651
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 0,
+    "center": [
+     0.020365,
+     -0.018022,
+     0.012999999832361737
+    ]
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.07426953372061253,
+    -0.02685200225007534,
+    -0.014500000018626651
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 0,
+    "center": [
+     0.005425,
+     0.026648,
+     0.012999999832361737
+    ]
+   }
+  },
+  {
+   "src": "PCB5_planet_carrier_bottom.SLDPRT",
+   "url": "parts/PCB5_planet_carrier_bottom.glb",
+   "transform": [
+    0.748869,
+    -0.662718,
+    0.0,
+    -0.662718,
+    -0.748869,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.025
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.005425,
+    0.024498,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PSC_planetary_stage_cover.SLDPRT",
+   "url": "parts/PSC_planetary_stage_cover.glb",
+   "transform": [
+    -1.0,
+    -0.000596,
+    0.0,
+    -0.000596,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0055
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "planetary_stage_core_mock_display.SLDPRT",
+   "url": "parts/planetary_stage_core_mock_display.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0055
+   ],
+   "kin": {
+    "role": "ring",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.983995,
+    -0.178195,
+    0.0,
+    0.178195,
+    -0.983995,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.005425,
+    0.026648,
+    0.0055
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PCT5_planet_carrier_top.SLDPRT",
+   "url": "parts/PCT5_planet_carrier_top.glb",
+   "transform": [
+    -0.948365,
+    -0.317181,
+    0.0,
+    0.317181,
+    -0.948365,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.001
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PSC_planetary_stage_cover.SLDPRT",
+   "url": "parts/PSC_planetary_stage_cover.glb",
+   "transform": [
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0205
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    -0.036625,
+    -0.038789,
+    0.0055
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    -0.036862,
+    0.035409,
+    0.0055
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.046477,
+    0.998919,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.998919,
+    -0.046477,
+    0.0,
+    -0.038835,
+    -0.037055,
+    0.0205
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.081096,
+    0.996706,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.996706,
+    0.081096,
+    0.0,
+    -0.038853,
+    0.036971,
+    0.0205
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.037111,
+    0.035409,
+    0.0055
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.173648,
+    0.984808,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.984808,
+    0.173648,
+    0.0,
+    0.035413,
+    0.036833,
+    0.0205
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.928571,
+    0.371154,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.371154,
+    0.928571,
+    0.0,
+    0.037773,
+    -0.038714,
+    0.0055
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    0.026131,
+    0.006503,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.943295,
+    -0.331956,
+    0.0,
+    0.331956,
+    -0.943295,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.020365,
+    -0.018022,
+    0.0055
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.893348,
+    -0.449366,
+    0.0,
+    0.449366,
+    -0.893348,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    -0.02579,
+    -0.008626,
+    0.0055
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.928571,
+    0.371154,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.371154,
+    0.928571,
+    0.0,
+    -0.019567,
+    0.016026,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    0.020974,
+    -0.020084,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    -0.004817,
+    -0.02871,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    -0.025449,
+    -0.010748,
+    0.01305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 0
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.013943,
+    -0.025498,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PCT5_planet_carrier_top.SLDPRT",
+   "url": "parts/PCT5_planet_carrier_top.glb",
+   "transform": [
+    0.487169,
+    0.873308,
+    0.0,
+    -0.873308,
+    0.487169,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.026
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.173648,
+    0.984808,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.984808,
+    0.173648,
+    0.0,
+    0.035436,
+    -0.037413,
+    0.0455
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.983995,
+    -0.178195,
+    0.0,
+    0.178195,
+    -0.983995,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.013943,
+    -0.023348,
+    0.0305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "planetary_stage_core_mock_display.SLDPRT",
+   "url": "parts/planetary_stage_core_mock_display.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0305
+   ],
+   "kin": {
+    "role": "ring",
+    "stage": 1
+   }
+  },
+  {
+   "src": "planetary_stage_core_mock_display-sun.SLDPRT",
+   "url": "parts/planetary_stage_core_mock_display-sun.glb",
+   "transform": [
+    0.860387,
+    0.509642,
+    0.0,
+    0.509642,
+    -0.860387,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0455
+   ],
+   "kin": {
+    "role": "sun",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PCB5_planet_carrier_bottom.SLDPRT",
+   "url": "parts/PCB5_planet_carrier_bottom.glb",
+   "transform": [
+    -0.999891,
+    -0.014754,
+    0.0,
+    -0.014754,
+    0.999891,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.05
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.10688653372061252,
+    -0.05390100225007534,
+    0.010499999981373347
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 1,
+    "center": [
+     -0.027192,
+     -0.000401,
+     0.037999999832361735
+    ]
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.06575153372061253,
+    -0.07684800225007535,
+    0.010499999981373347
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 1,
+    "center": [
+     0.013943,
+     -0.023348,
+     0.037999999832361735
+    ]
+   }
+  },
+  {
+   "src": "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.SLDPRT",
+   "url": "parts/planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3.glb",
+   "transform": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    -0.06644653372061253,
+    -0.02975100225007534,
+    0.010499999981373347
+   ],
+   "kin": {
+    "role": "planet",
+    "stage": 1,
+    "center": [
+     0.013248,
+     0.023749,
+     0.037999999832361735
+    ]
+   }
+  },
+  {
+   "src": "PSC_planetary_stage_cover.SLDPRT",
+   "url": "parts/PSC_planetary_stage_cover.glb",
+   "transform": [
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0455
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.037111,
+    0.035409,
+    0.0305
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    -0.036625,
+    -0.038789,
+    0.0305
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PSC_planetary_stage_cover.SLDPRT",
+   "url": "parts/PSC_planetary_stage_cover.glb",
+   "transform": [
+    -1.0,
+    -0.000596,
+    0.0,
+    -0.000596,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0305
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "DS5O_drive_shaft.SLDPRT",
+   "url": "parts/DS5O_drive_shaft.glb",
+   "transform": [
+    -0.873308,
+    0.487169,
+    0.0,
+    0.487169,
+    0.873308,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0295
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    -0.036862,
+    0.035409,
+    0.0305
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.928571,
+    0.371154,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.371154,
+    0.928571,
+    0.0,
+    0.037773,
+    -0.038714,
+    0.0305
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    0.046477,
+    0.998919,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.998919,
+    -0.046477,
+    0.0,
+    -0.038835,
+    -0.037055,
+    0.0455
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.081096,
+    0.996706,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.996706,
+    0.081096,
+    0.0,
+    -0.038853,
+    0.036971,
+    0.0455
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    -0.026583,
+    -0.002463,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PS54_pin.SLDPRT",
+   "url": "parts/PS54_pin.glb",
+   "transform": [
+    -0.173648,
+    0.984808,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.984808,
+    0.173648,
+    0.0,
+    0.035413,
+    0.036833,
+    0.0455
+   ],
+   "kin": {
+    "role": "static",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    0.013589,
+    0.021626,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.987351,
+    0.158553,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.158553,
+    0.987351,
+    0.0,
+    -0.012907,
+    -0.025872,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.893348,
+    -0.449366,
+    0.0,
+    0.449366,
+    -0.893348,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.013248,
+    0.023749,
+    0.0305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.959125,
+    0.282984,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.282984,
+    0.959125,
+    0.0,
+    -0.013335,
+    0.021286,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PL71_pin.SLDPRT",
+   "url": "parts/PL71_pin.glb",
+   "transform": [
+    0.928571,
+    0.371154,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    -0.371154,
+    0.928571,
+    0.0,
+    0.02799,
+    -0.001595,
+    0.03805
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  },
+  {
+   "src": "PGSB62_planet_gear_sleeve_bearing.SLDPRT",
+   "url": "parts/PGSB62_planet_gear_sleeve_bearing.glb",
+   "transform": [
+    -0.943295,
+    -0.331956,
+    0.0,
+    0.331956,
+    -0.943295,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    -0.027192,
+    -0.000401,
+    0.0305
+   ],
+   "kin": {
+    "role": "carrier",
+    "stage": 1
+   }
+  }
+ ],
+ "kinematics": {
+  "stages": [
+   {
+    "teeth": {
+     "sun": 14,
+     "planet": 22,
+     "ring": 58
+    },
+    "axis": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "rates": {
+     "sun": 5.142857142857143,
+     "carrier": 1.0,
+     "planet": -1.6363636363636365,
+     "ring": 0.0
+    }
+   },
+   {
+    "teeth": {
+     "sun": 14,
+     "planet": 22,
+     "ring": 58
+    },
+    "axis": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "rates": {
+     "sun": 26.448979591836736,
+     "carrier": 5.142857142857143,
+     "planet": -8.415584415584416,
+     "ring": 0.0
+    }
+   }
+  ]
+ },
+ "_derived": "stages only, generated from cfg_crank_2-stage.json by scripts/connectors/stage_scenes.py (crank, gearbox cover and carry handle taken out); not a SolidWorks export"
+}

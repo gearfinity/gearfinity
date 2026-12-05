@@ -15,6 +15,8 @@ interface SelectionPanelProps {
   asmSelected: boolean;
   onUngroup: () => void;
   onRename: () => void;
+  /** keep the selected assembly for reuse ("My assemblies" in the tray) */
+  onSaveAssembly: () => void;
   moveTargets: { id: string; name: string; depth: number }[];
   onMoveInto: (asmId: string | null) => void;
   single: Placed | null;
@@ -38,7 +40,7 @@ interface SelectionPanelProps {
 }
 
 export function SelectionPanel(props: SelectionPanelProps) {
-  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy } = props;
+  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, onSaveAssembly, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy } = props;
   return (
     <section className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="selection">
       <h2 className="text-xs uppercase tracking-wide text-white/40">Selected</h2>
@@ -79,6 +81,9 @@ export function SelectionPanel(props: SelectionPanelProps) {
                 </button>
                 <button className={btn} onClick={onRename} title="Rename (F2)" data-testid="rename">
                   Rename
+                </button>
+                <button className={btn} onClick={onSaveAssembly} title="Keep it in the tray under My assemblies" data-testid="save-assembly">
+                  Save as assembly
                 </button>
               </>
             )}

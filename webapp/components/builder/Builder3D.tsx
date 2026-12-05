@@ -25,7 +25,6 @@ import {
   type ConnectorType,
   type CustomShaft,
   type Fit,
-  type ModuleDef,
   type PendingItem,
   type PendingPart,
   type Placed,
@@ -39,10 +38,12 @@ import {
   dissolve,
   emptyTree,
   exactAsm,
+  fromTemplate,
   groupSelection,
   insertTemplate,
   leaves,
   moveInto,
+  toTemplate,
   pathOf,
   reconcile,
   rename,
@@ -50,7 +51,21 @@ import {
   type BuildTree as Tree,
   type Child,
   type Row,
+  type TplNode,
 } from "@/lib/tree";
+import { DocError, parseDoc, serialize, type BuildDoc, type PlainPart } from "@/lib/doc";
+import { decodeShare, encodeShare, LINK_LIMIT } from "@/lib/share";
+import {
+  deleteAssembly,
+  deleteBuild,
+  loadStore,
+  renameBuild,
+  saveAssembly,
+  saveBuild,
+  saveDraft,
+  StoreError,
+  type SavedBuild,
+} from "@/lib/store";
 import { makeZip } from "@/lib/zip";
 import { BuildScene, type Look } from "./BuildScene";
 import { geoKey, loadGeometry, loadSoup, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
@@ -58,18 +73,30 @@ import { BuildTree, type RowAction, type SelectMode } from "./BuildTree";
 import { PartsPanel } from "./PartsPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { makeTestHook } from "./testHook";
-import { Tray } from "./Tray";
-import { btn, btnMain, type Adjust, type Pending, type TrayPart } from "./types";
+import { LIBRARY_TAB, Tray } from "./Tray";
+import { BuildBar, OpenDialog, ShareDialog } from "./BuildBar";
+import { docParts, skippedNotice, uidsByU } from "./hydrate";
+import { btn, btnMain, type Adjust, type LibEntry, type Pending, type TrayPart } from "./types";
 import { MARKER_COLOR } from "./BuildScene";
 
-export type { TrayPart } from "./types";
+export type { TrayPart, LibEntry } from "./types";
 export type { Look } from "./BuildScene";
 
 interface Props {
   parts: Record<string, TrayPart>;
   types: Record<string, ConnectorType>;
-  modules: ModuleDef[];
+  /** the Gearfinity library: modules, groups and building blocks (data/assemblies.json) */
+  library: LibEntry[];
   groups: string[];
+  /** connectors.json version, stamped on saved builds */
+  catalog?: string;
+}
+
+const UNTITLED = "Untitled build";
+
+/** the first part of an assembly in tree order */
+function toTemplateFirst(tree: Tree, asmId: string): number | undefined {
+  return toTemplate(tree, asmId).order[0];
 }
 
 let nextUid = 1;
@@ -91,7 +118,7 @@ interface MarkerHover {
   w?: number;
 }
 
-export default function Builder3D({ parts, types, modules, groups }: Props) {
+export default function Builder3D({ parts, types, library, groups, catalog }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BuildScene | null>(null);
   const [placed, setPlaced] = useState<Placed[]>([]);
@@ -99,9 +126,11 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [adjust, setAdjust] = useState<Adjust | null>(null);
   const [colliding, setColliding] = useState<[number, number][]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [noticeState, setNoticeState] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+  const notice = noticeState?.text ?? null;
+  const setNotice = (text: string | null, action?: { label: string; run: () => void }) => setNoticeState(text ? { text, action } : null);
   const [showAll, setShowAll] = useState(false);
-  const [tab, setTab] = useState("Groups");
+  const [tab, setTab] = useState(LIBRARY_TAB);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -156,9 +185,10 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
       for (const k of keys) next.add(k);
       return next;
     });
-  /** a ready-made group becomes an assembly, open, at the top level */
-  const addAssembly = (uids: number[], name: string, src?: string) => {
-    const nt = updateTree((t) => insertTemplate(t, uids.map((_, k) => k + 1), uids, name, src));
+  /** a ready-made group becomes an assembly, open, at the top level, with its own inner tree */
+  const addAssembly = (uids: number[], name: string, src?: string, tpl?: TplNode[], tplU?: number[]) => {
+    const byU = tpl && tplU ? uidsByU(tplU.map((u) => ({ u })), uids) : uids;
+    const nt = updateTree((t) => insertTemplate(t, tpl && tplU ? tpl : uids.map((_, k) => k + 1), byU, name, src));
     const last = nt.root[nt.root.length - 1];
     if (last && "asm" in last) openKeys([`a:${last.asm}`]);
   };
@@ -364,7 +394,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
   }, []);
 
   const begin = useCallback(
-    (item: PendingItem, sticky = false, src?: string) => {
+    (item: PendingItem, sticky = false, src?: string, tpl?: TplNode[], tplU?: number[]) => {
       setAdjust(null);
       setNotice(null);
       preload(item.parts);
@@ -379,7 +409,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         const frame = new THREE.Matrix4();
         if (!box.isEmpty()) frame.makeTranslation(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, -box.min.z);
         const made = place(item, frame);
-        if (made.length > 1) addAssembly(made.map((m) => m.uid), item.groupName ?? item.label, src);
+        if (made.length > 1) addAssembly(made.map((m) => m.uid), item.groupName ?? item.label, src, tpl, tplU);
         fitNext.current = true;
         setPlaced(made);
         setSelected(made.map((m) => m.uid));
@@ -398,7 +428,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         return;
       }
       setSelected([]);
-      setPending({ item, cands, sticky, src });
+      setPending({ item, cands, sticky, src, tpl, tplU });
     },
     [place, types, parts], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -410,24 +440,17 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
     begin(makeItem(id, [p], types), pin);
   };
 
-  const pickModule = (m: ModuleDef) => {
-    const ps: PendingPart[] = [];
-    for (const mp of m.parts) {
-      const p = partOf(mp.part);
-      if (!p) continue;
-      const local = matrixFromRowMajor(mp.matrix);
-      const inv = local.clone().invert();
-      ps.push({
-        ...p,
-        local,
-        spin: mp.spin && {
-          key: mp.spin.key,
-          origin: new THREE.Vector3(...mp.spin.origin).applyMatrix4(inv),
-          dir: new THREE.Vector3(...mp.spin.dir).transformDirection(inv),
-        },
-      });
+  /** a library entry (or one of My assemblies) becomes the item to place, its tree with it */
+  const pickAssembly = async (e: LibEntry) => {
+    const { list, skipped } = await docParts(e.doc, parts);
+    if (!list.length) {
+      setNotice(skippedNotice(skipped, e.doc.name) ?? `${e.doc.name} has no parts.`);
+      return;
     }
-    if (ps.length) begin(makeItem(m.name, ps, types, m.name), false, m.id);
+    const item = makeItem(e.doc.name, list.map((x) => x.part), types, e.doc.name);
+    begin(item, false, e.tier === "mine" ? undefined : e.id, e.doc.tree, list.map((x) => x.u));
+    const miss = skippedNotice(skipped, e.doc.name);
+    if (miss) setNotice(miss);
   };
 
   const clickMarker = (i: number) => {
@@ -447,7 +470,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
     );
     const next = settleSpin([...cur, ...made0], new Set(uids));
     const made = next.filter((m) => uids.includes(m.uid));
-    if (fresh && uids.length > 1) addAssembly(uids, pending.item.groupName ?? pending.item.label, pending.src);
+    if (fresh && uids.length > 1) addAssembly(uids, pending.item.groupName ?? pending.item.label, pending.src, pending.tpl, pending.tplU);
     setMh(null);
     setPlaced(next);
     setSelected(made.map((m) => m.uid));
@@ -838,6 +861,248 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
     if (to) openKeys([`a:${to}`]);
   };
 
+
+  // ---- saving and sharing: one document format for everything (lib/doc), kept in this
+  // browser (lib/store) and shared as links that hold the whole build (lib/share)
+  const [buildName, setBuildName] = useState(UNTITLED);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedJson, setSavedJson] = useState<string | null>(null);
+  const [mine, setMine] = useState<SavedBuild[]>([]);
+  const [savedList, setSavedList] = useState<SavedBuild[]>([]);
+  const [dialog, setDialog] = useState<null | "open" | "share">(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const restored = useRef(false);
+  const markSaved = useRef(false);
+  const plain = (list: Placed[]): PlainPart[] =>
+    list.map((p) => ({
+      uid: p.uid,
+      partId: p.partId,
+      matrix: p.matrix.elements,
+      group: p.group,
+      custom: p.custom && { baseId: p.custom.baseId, optionId: p.custom.optionId, length: p.custom.length },
+      modified: p.modified,
+      spin: p.spin && { key: p.spin.key, origin: p.spin.origin.toArray(), dir: p.spin.dir.toArray() },
+    }));
+  /** parts lifted out for a move still belong to the build */
+  const allParts = useMemo(() => [...placed, ...(pending?.stash ?? [])], [placed, pending]);
+  const docNow = (name = buildName): BuildDoc => serialize(plain(allParts), treeState, look, { name, catalog });
+  const docJson = useMemo(() => JSON.stringify(docNow()), [allParts, treeState, look, buildName, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  const storeFailed = useRef(false);
+  const storeError = (e: unknown) => setNotice(e instanceof StoreError || e instanceof Error ? e.message : "This browser would not save the build. Export it as a file instead.");
+  useEffect(() => {
+    if (markSaved.current) {
+      markSaved.current = false;
+      setSavedJson(docJson);
+    }
+    if (!restored.current) return;
+    // the build is kept after every change, so a reload loses nothing
+    const t = setTimeout(() => {
+      try {
+        saveDraft(allParts.length ? (JSON.parse(docJson) as BuildDoc) : null, savedId);
+        storeFailed.current = false;
+      } catch (e) {
+        if (!storeFailed.current) storeError(e);
+        storeFailed.current = true;
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [docJson, savedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const status = !allParts.length ? null : savedId && savedJson === docJson ? "Saved" : savedId ? "Unsaved changes" : "Not saved yet";
+
+  /** load a document as the whole build (replacing what is there) */
+  const loadDoc = async (doc: BuildDoc, how: { savedId?: string | null; clean?: boolean; notice?: string; action?: { label: string; run: () => void } } = {}) => {
+    const { list, skipped } = await docParts(doc, parts);
+    const groupOf = new Map<number, number>();
+    const made: Placed[] = list.map((x) => {
+      let group: number | null = null;
+      if (x.g !== undefined) {
+        if (!groupOf.has(x.g)) groupOf.set(x.g, nextGroup++);
+        group = groupOf.get(x.g)!;
+      }
+      return {
+        uid: nextUid++,
+        partId: x.part.partId,
+        file: x.part.file,
+        matrix: x.part.local.clone(),
+        group,
+        connectors: x.part.connectors,
+        custom: x.part.custom,
+        spin: x.part.spin,
+        ...(x.modified ? { modified: true } : {}),
+      };
+    });
+    const t = fromTemplate(doc.tree, uidsByU(list, made.map((m) => m.uid)));
+    const lk: Record<number, Look> = {};
+    list.forEach((x, k) => {
+      if (x.look) lk[made[k].uid] = x.look;
+    });
+    setMh(null);
+    setPending(null);
+    setAdjust(null);
+    setSelected([]);
+    setConfirmNew(false);
+    fitNext.current = true;
+    treeRef.current = t;
+    setTreeState(t);
+    setOpen(new Set(t.root.filter((c): c is { asm: string } => "asm" in c).map((c) => `a:${c.asm}`)));
+    setLook(lk);
+    setPlaced(made);
+    setBuildName(doc.name || UNTITLED);
+    setSavedId(how.savedId ?? null);
+    markSaved.current = !!how.savedId && how.clean !== false;
+    setSavedJson(null);
+    const miss = skippedNotice(skipped);
+    setNotice([how.notice, miss].filter(Boolean).join(" ") || null, how.action);
+  };
+
+  const resetBuild = () => {
+    cancelPending();
+    treeRef.current = emptyTree;
+    setTreeState(emptyTree);
+    setOpen(new Set());
+    setLook({});
+    setPlaced([]);
+    setSelected([]);
+    setAdjust(null);
+    setPending(null);
+    setBuildName(UNTITLED);
+    setSavedId(null);
+    setSavedJson(null);
+    setConfirmNew(false);
+    setNotice(null);
+  };
+  const newBuild = () => {
+    if (allParts.length && status !== "Saved" && !confirmNew) {
+      setConfirmNew(true);
+      setTimeout(() => setConfirmNew(false), 3000);
+      return;
+    }
+    resetBuild();
+  };
+  const saveNow = () => {
+    try {
+      const b = saveBuild(buildName, docNow(), savedId ?? undefined);
+      setSavedId(b.id);
+      setSavedJson(docJson);
+      saveDraft(JSON.parse(docJson) as BuildDoc, b.id);
+      setNotice(`Saved "${b.name}" in this browser.`);
+    } catch (e) {
+      storeError(e);
+    }
+  };
+  /** before something replaces an unsaved build, keep it in the saved list */
+  const keepCurrent = (label?: string): string | null => {
+    if (!allParts.length || status === "Saved") return null;
+    try {
+      const b = saveBuild(label ?? buildName, docNow(label ?? buildName), label ? undefined : (savedId ?? undefined));
+      return b.name;
+    } catch {
+      return null;
+    }
+  };
+  const fileName = (name: string) => `${name.replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-") || "build"}.gfbuild.json`;
+  const exportDoc = (doc: BuildDoc) => downloadBlob(JSON.stringify(doc, null, 1), fileName(doc.name), "application/json");
+  const openDialog = () => {
+    setSavedList(loadStore().builds);
+    setDialog("open");
+  };
+  const openSaved = async (b: SavedBuild) => {
+    const kept = b.id === savedId ? null : keepCurrent();
+    setDialog(null);
+    await loadDoc(b.doc, { savedId: b.id, notice: `Opened "${b.name}".${kept ? ` Your previous build is in the list as "${kept}".` : ""}` });
+  };
+  const importFile = async (f: File) => {
+    try {
+      const doc = parseDoc(await f.text());
+      const kept = keepCurrent();
+      setDialog(null);
+      await loadDoc(doc, { notice: `Imported "${doc.name}".${kept ? ` Your previous build is in the list as "${kept}".` : ""}` });
+    } catch (e) {
+      setNotice(e instanceof DocError ? e.message : "That file could not be read.");
+    }
+  };
+  const shareUrlFor = async (doc: BuildDoc) => `${window.location.origin}${window.location.pathname}#${await encodeShare(doc)}`;
+  const openShare = () => {
+    setShareLink(null);
+    setDialog("share");
+    shareUrlFor(docNow()).then(setShareLink, () => setNotice("The share link could not be made. Export the build as a file instead."));
+  };
+  /** a share link in the address: open it as the visitor's own copy, keeping what they had */
+  const openSharedFromHash = async (): Promise<boolean> => {
+    let doc: BuildDoc | null = null;
+    try {
+      doc = await decodeShare(window.location.hash);
+    } catch (e) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      setNotice(e instanceof DocError ? e.message : "This share link could not be read.");
+      return true;
+    }
+    if (!doc) return false;
+    let kept: string | null = null;
+    const st = loadStore();
+    if (allParts.length) kept = keepCurrent("Before opening shared build");
+    else if (st.draft?.parts.length) {
+      try {
+        kept = saveBuild("Before opening shared build", st.draft).name;
+      } catch {
+        kept = null;
+      }
+    }
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    await loadDoc(doc, { notice: `Opened a shared build: ${doc.name}. This is your own copy to change.${kept ? ` What you had before is saved as "${kept}" (Open).` : ""}` });
+    return true;
+  };
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const st = loadStore();
+      setMine(st.assemblies);
+      const shared = await openSharedFromHash();
+      if (!alive) return;
+      if (!shared && !new URLSearchParams(window.location.search).get("inspect") && st.draft?.parts.length) {
+        const saved = st.draftOf ? st.builds.find((b) => b.id === st.draftOf) : undefined;
+        // it may have changed since it was saved
+        const clean = !!saved && JSON.stringify(saved.doc) === JSON.stringify(st.draft);
+        await loadDoc(st.draft, { savedId: saved?.id ?? null, clean, notice: "Picked up where you left off.", action: { label: "Start new", run: resetBuild } });
+      }
+      restored.current = true;
+    })().catch(() => {
+      restored.current = true;
+    });
+    const onHash = () => void openSharedFromHash();
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      alive = false;
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** keep the selected assembly for reuse: it shows in the tray under My assemblies */
+  const saveSelAssembly = () => {
+    if (!selAsm) return;
+    const first = toTemplateFirst(tree, selAsm);
+    const p0 = placed.find((p) => p.uid === first);
+    if (!p0) return;
+    // moved so the first part sits at the origin; turned as it is in the build, so it stands the same way
+    const at = new THREE.Vector3().setFromMatrixPosition(p0.matrix);
+    const doc = serialize(plain(placed), tree, look, {
+      name: tree.asms[selAsm].name,
+      gf: "assembly",
+      asmId: selAsm,
+      catalog,
+      rebase: new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).elements,
+    });
+    try {
+      const b = saveAssembly(tree.asms[selAsm].name, doc);
+      setMine(loadStore().assemblies);
+      setNotice(`Saved "${b.name}" to My assemblies. It is in the tray under Assemblies.`);
+    } catch (e) {
+      storeError(e);
+    }
+  };
+  const library2 = useMemo(() => [...library, ...mine.map((b): LibEntry => ({ id: b.id, tier: "mine", doc: b.doc }))], [library, mine]);
+
   // ---- the tree rows
   const treeParts = useMemo(() => placed.map((p) => ({ uid: p.uid, partId: p.partId, custom: p.custom?.length })), [placed]);
   const treeRows = useMemo(() => visibleRows(tree, treeParts, open), [tree, treeParts, open]);
@@ -924,6 +1189,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
       sceneRef,
       placedRef,
       colliding,
+      mates: mates.pairs.length,
       look,
       checking,
       selected,
@@ -960,6 +1226,19 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         setAdjust(null);
         setSelected(uids);
       },
+      doc: () => docNow(),
+      load: (doc) => loadDoc(parseDoc(doc)),
+      shareUrl: () => shareUrlFor(docNow()),
+      library: () =>
+        library2.map((e) => ({
+          id: e.id,
+          tier: e.tier,
+          name: e.doc.name,
+          parts: e.doc.parts.length,
+          top: e.doc.tree.filter((n) => typeof n === "object").map((n) => (n as { n: string }).n),
+          raw: e.doc.parts.map((d) => ({ part: d.p, matrix: [...d.m, 0, 0, 0, 1] })),
+        })),
+      store: () => loadStore(),
     });
   });
 
@@ -1017,6 +1296,17 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]" data-testid="builder">
       {/* scene */}
       <div className="order-1 min-w-0 lg:order-2">
+        <BuildBar
+          name={buildName}
+          onRename={(n) => setBuildName(n.trim().replace(/\s+/g, " ").slice(0, 80) || UNTITLED)}
+          status={status}
+          onSave={saveNow}
+          onOpen={openDialog}
+          onShare={openShare}
+          onNew={newBuild}
+          confirmNew={confirmNew}
+          empty={!allParts.length}
+        />
         <div
           ref={holder}
           data-testid="build-canvas"
@@ -1040,7 +1330,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
           )}
           {!placed.length && !pending && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-white/45">
-              Pick a group or a part to start. It goes in the middle.
+              Pick a module, a group or a part to start. It goes in the middle.
             </div>
           )}
           <div className="absolute left-2 top-2 z-10 flex gap-2">
@@ -1123,9 +1413,24 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
           {notice && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white/70" data-testid="notice">
               <span>{notice}</span>
-              <button className="text-white/50 hover:text-white" onClick={() => setNotice(null)} aria-label="Dismiss">
-                x
-              </button>
+              <span className="flex shrink-0 items-center gap-2">
+                {noticeState?.action && (
+                  <button
+                    className={btn}
+                    onClick={() => {
+                      const run = noticeState.action!.run;
+                      setNotice(null);
+                      run();
+                    }}
+                    data-testid="notice-action"
+                  >
+                    {noticeState.action.label}
+                  </button>
+                )}
+                <button className="text-white/50 hover:text-white" onClick={() => setNotice(null)} aria-label="Dismiss">
+                  x
+                </button>
+              </span>
             </div>
           )}
         </div>
@@ -1133,7 +1438,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
 
       <Tray
         parts={trayParts}
-        modules={modules}
+        library={library2}
         groups={groups}
         tab={tab}
         onTab={setTab}
@@ -1141,8 +1446,45 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
         onQ={setQ}
         pendingLabel={pending?.item.label ?? null}
         onPickPart={pickTray}
-        onPickModule={pickModule}
+        onPickAssembly={(e) => void pickAssembly(e)}
+        onDeleteMine={(e) => {
+          try {
+            deleteAssembly(e.id);
+          } catch (err) {
+            storeError(err);
+          }
+          setMine(loadStore().assemblies);
+        }}
       />
+
+      {dialog === "open" && (
+        <OpenDialog
+          builds={savedList}
+          onOpen={(b) => void openSaved(b)}
+          onRename={(b, name) => {
+            try {
+              renameBuild(b.id, name);
+              if (b.id === savedId) setBuildName(name.trim().slice(0, 80) || buildName);
+            } catch (e) {
+              storeError(e);
+            }
+            setSavedList(loadStore().builds);
+          }}
+          onDelete={(b) => {
+            try {
+              deleteBuild(b.id);
+            } catch (e) {
+              storeError(e);
+            }
+            if (b.id === savedId) setSavedId(null);
+            setSavedList(loadStore().builds);
+          }}
+          onExport={(b) => exportDoc(b.doc)}
+          onImport={(f) => void importFile(f)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "share" && <ShareDialog url={shareLink} limit={LINK_LIMIT} onExport={() => exportDoc(docNow())} onClose={() => setDialog(null)} />}
 
       {/* panel */}
       <div className="order-3 min-w-0 space-y-4 text-sm" data-testid="panel">
@@ -1154,6 +1496,7 @@ export default function Builder3D({ parts, types, modules, groups }: Props) {
           asmSelected={!!selAsm}
           onUngroup={() => ungroup()}
           onRename={() => startRename()}
+          onSaveAssembly={saveSelAssembly}
           moveTargets={moveTargets}
           onMoveInto={moveSelInto}
           single={single}

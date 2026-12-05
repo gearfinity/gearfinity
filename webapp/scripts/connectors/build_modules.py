@@ -7,6 +7,9 @@ ready-made groups (planetary stage, crank, fan ...) the build tool offers.
     ~/gfdev/venv/bin/python webapp/scripts/connectors/build_modules.py --dump DIR   # also write each
                                               # scene's raw placements (used by the browser test)
 
+Also writes the build tool's library, data/assemblies.json (library.py), and the scenes of the
+stages-only 2- and 3-stage stacks it needs (stage_scenes.py, data/derived-scenes/).
+
 Reads data/connectors.json (run detect.py first) and public/scenes/cfg_*.json.
 Writes data/build-modules.json: the groups, each part with its placement for the
 STL frame, plus the validation report.
@@ -412,6 +415,26 @@ def main():
     }
     json.dump(out, open(OUT, "w"), indent=1)
     print(f"{len(modules)} groups -> {os.path.relpath(OUT, WEBAPP)}")
+
+    # the library (data/assemblies.json): groups, sub-assemblies and the official modules,
+    # including the stages-only stacks, whose scenes are written first
+    from library import OUT as LIB_OUT, build_library
+    from stage_scenes import DERIVED_DIR, derive_all
+
+    derived = derive_all(fr)
+    for path in derived:
+        r = validate_scene(path, cdata, fr)
+        print(f"{r['scene']:30s} parts {r['parts']:3d}  shaft and pin ends mated {r['malePass']}/{r['male']}  patterns mated {r['patternPass']}/{r['patterns']}  (derived)")
+        for f in r["fails"]:
+            print(f"      FAIL {f}")
+    if "--dump" in sys.argv:
+        out_dir = sys.argv[sys.argv.index("--dump") + 1]
+        for path in derived:
+            parts, _ = scene_parts(path, fr)
+            rows = [{"part": pid, "matrix": np.round(M, 5).reshape(-1).tolist()} for pid, M in parts]
+            json.dump(rows, open(os.path.join(out_dir, os.path.basename(path)), "w"))
+    lib = build_library(cdata, fr)
+    print(f"{len(lib)} library entries -> {os.path.relpath(LIB_OUT, WEBAPP)} (stages-only scenes in {os.path.relpath(DERIVED_DIR, WEBAPP)})")
 
 
 if __name__ == "__main__":

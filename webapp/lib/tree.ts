@@ -149,9 +149,9 @@ function detach(t: BuildTree, parts: Set<number>, asmIds: Set<string>, keep?: st
 }
 
 /** Add a template whose part numbers (1-based) map to `uids`, as one new top-level assembly. */
-export function insertTemplate(tree: BuildTree, tpl: TplNode[], uids: number[], name: string, src?: string): BuildTree {
+export function insertTemplate(tree: BuildTree, tpl: TplNode[], uids: (number | undefined)[], name: string, src?: string): BuildTree {
   const t = copy(tree);
-  detach(t, new Set(uids), new Set());
+  detach(t, new Set(uids.filter((u): u is number => u !== undefined)), new Set());
   const make = (nodes: TplNode[], nm: string, parent: string | null, from?: string): string => {
     const id = `a${t.nextAsm++}`;
     const a: Asm = { id, name: cleanName(nm) || "Assembly", parent, children: [], src: from };
@@ -410,4 +410,45 @@ export function nested(tree: BuildTree): Nested[] {
       return { id: a.id, name: a.name, ...(a.src ? { src: a.src } : {}), children: walk(a.children) };
     });
   return walk(tree.root);
+}
+
+/** A whole build's tree from a template whose part numbers (1-based) map to `uids`:
+ *  the template's top level becomes the build's top level. */
+export function fromTemplate(tpl: TplNode[], uids: (number | undefined)[]): BuildTree {
+  const t: BuildTree = { root: [], asms: {}, nextAsm: 1 };
+  const fill = (nodes: TplNode[], parent: string | null): Child[] => {
+    const out: Child[] = [];
+    for (const n of nodes) {
+      if (typeof n === "number") {
+        const u = uids[n - 1];
+        if (u !== undefined) out.push({ part: u });
+        continue;
+      }
+      const id = `a${t.nextAsm++}`;
+      t.asms[id] = { id, name: cleanName(n.n) || "Assembly", parent, children: [], ...(n.src ? { src: n.src } : {}) };
+      t.asms[id].children = fill(n.c, id);
+      out.push({ asm: id });
+    }
+    return out;
+  };
+  t.root = fill(tpl, null);
+  return reconcile(t, allUids(t));
+}
+
+/** The tree (or one assembly of it) as a template: part numbers 1..n in the order the
+ *  parts are met, and that order as uids. Parts not in the tree are left out. */
+export function toTemplate(tree: BuildTree, asmId: string | null = null): { tpl: TplNode[]; order: number[] } {
+  const order: number[] = [];
+  const walk = (children: Child[]): TplNode[] =>
+    children.flatMap((c): TplNode[] => {
+      if (isPart(c)) {
+        order.push(c.part);
+        return [order.length];
+      }
+      const a = tree.asms[c.asm];
+      if (!a) return [];
+      return [{ n: a.name, ...(a.src ? { src: a.src } : {}), c: walk(a.children) }];
+    });
+  const tpl = walk(asmId === null ? tree.root : (tree.asms[asmId]?.children ?? []));
+  return { tpl, order };
 }

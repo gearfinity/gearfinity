@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
-import Builder3D, { type TrayPart } from "@/components/Builder3D";
-import type { ConnectorDef, ConnectorType, ModuleDef } from "@/lib/build3d";
+import Builder3D, { type LibEntry, type TrayPart } from "@/components/Builder3D";
+import type { ConnectorDef, ConnectorType } from "@/lib/build3d";
 import { catalog, GROUP_ORDER } from "@/lib/catalog";
 import { partColor, renderHex } from "@/lib/config";
 
@@ -13,12 +13,15 @@ export const metadata: Metadata = {
 };
 
 interface ConnectorsFile {
+  version?: number;
   types: Record<string, ConnectorType>;
   parts: Record<string, { id: string; file: string; bbox: number[][]; connectors: ConnectorDef[] }>;
   report: { counts: Record<string, number>; doubtful: { part: string }[]; noConnectors: string[] };
 }
+interface LibraryFile {
+  assemblies: LibEntry[];
+}
 interface ModulesFile {
-  modules: ModuleDef[];
   validation: { maleMated: number; maleTotal: number; patternsMated: number; patternsTotal: number };
 }
 
@@ -31,6 +34,8 @@ const round = (a: number[]) => a.map((n) => Math.round(n * 1000) / 1000);
 export default function AssemblePage() {
   const cf = load<ConnectorsFile>("connectors.json");
   const mf = load<ModulesFile>("build-modules.json");
+  // the library: only what the browser needs from each entry
+  const library: LibEntry[] = load<LibraryFile>("assemblies.json").assemblies.map((e) => ({ id: e.id, tier: e.tier, doc: e.doc }));
   const parts: Record<string, TrayPart> = {};
   const add = (id: string, name: string, group: string, file: string | null) => {
     const found = cf.parts[id];
@@ -75,11 +80,11 @@ export default function AssemblePage() {
     <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-8 sm:px-6">
       <h1 className="text-3xl font-medium tracking-tight text-white">Build tool</h1>
       <p className="mt-3 max-w-3xl text-white/55">
-        Build freely in 3D. Pick a part or a ready-made group, and every free connector it fits lights up. Click one and
+        Build freely in 3D. Pick a part, a ready-made group or a whole Gearfinity module, and every free connector it fits lights up. Click one and
         the part snaps on. Parts that run into each other turn red.
       </p>
       <div className="mt-6">
-        <Builder3D parts={parts} types={cf.types} modules={mf.modules} groups={groups} />
+        <Builder3D parts={parts} types={cf.types} library={library} groups={groups} catalog={cf.version ? `connectors-v${cf.version}` : undefined} />
       </div>
 
       <section className="mt-14" data-testid="connectors-table">
