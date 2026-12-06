@@ -2107,7 +2107,7 @@
      38.6
     ]
    ],
-   "triangles": 297,
+   "triangles": 1950,
    "connectors": [
     {
      "id": "c0",
@@ -2125,7 +2125,7 @@
       1.0
      ],
      "clock": [
-      -0.0,
+      -0.004,
       1.0,
       0.0
      ],
@@ -2150,7 +2150,7 @@
       1.0
      ],
      "clock": [
-      -0.0,
+      -0.004,
       1.0,
       0.0
      ],
@@ -2160,9 +2160,7 @@
      "confidence": "ok"
     }
    ],
-   "notes": [
-    "mesh is not watertight; sections may miss loops"
-   ]
+   "notes": []
   },
   "BDS15C": {
    "id": "BDS15C",
@@ -2417,7 +2415,7 @@
      26.722
     ]
    ],
-   "triangles": 11934,
+   "triangles": 13668,
    "connectors": [
     {
      "id": "c0",
@@ -11407,7 +11405,7 @@
      5.0
     ]
    ],
-   "triangles": 4624,
+   "triangles": 4708,
    "connectors": [
     {
      "id": "c0",
@@ -11599,7 +11597,7 @@
      5.0
     ]
    ],
-   "triangles": 7788,
+   "triangles": 7858,
    "connectors": [
     {
      "id": "c0",

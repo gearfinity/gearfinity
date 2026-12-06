@@ -1059,6 +1059,51 @@
     ]
    },
    {
+    "scene": "cfg_omnibox_module",
+    "parts": 120,
+    "male": 122,
+    "malePass": 119,
+    "patterns": 42,
+    "patternPass": 32,
+    "turn": 11,
+    "turnPass": 11,
+    "fails": [
+     "BDS15.c1 shaft5 tip: nearest BG15D.c1 at 1.33 mm",
+     "DS5IL.c2 shaft5 tip: nearest BG20D.c0 at 1.52 mm",
+     "DS5OL.c2 shaft5 tip: nearest BG20D.c0 at 1.82 mm"
+    ],
+    "byType": {
+     "pin-short-pattern": [
+      28,
+      38
+     ],
+     "shaft5 flange": [
+      3,
+      3
+     ],
+     "shaft5 tip": [
+      10,
+      13
+     ],
+     "pin-short": [
+      72,
+      72
+     ],
+     "pin-long": [
+      34,
+      34
+     ],
+     "pin-long-pattern": [
+      4,
+      4
+     ]
+    },
+    "skipped": [
+     "planetary_gear_stage_core_bearing_5_tol_15_gear_mesh_planet3",
+     "planetary_stage_core_mock_display-sun"
+    ]
+   },
+   {
     "scene": "cfg_planetary_stage_single",
     "parts": 23,
     "male": 30,
@@ -1102,12 +1147,12 @@
     ]
    }
   ],
-  "maleMated": 443,
-  "maleTotal": 444,
-  "patternsMated": 136,
-  "patternsTotal": 188,
-  "turnsRight": 37,
-  "turnsTotal": 37,
+  "maleMated": 562,
+  "maleTotal": 566,
+  "patternsMated": 168,
+  "patternsTotal": 230,
+  "turnsRight": 48,
+  "turnsTotal": 48,
   "displayStandIns": {
    "planetary_stage_core_mock_display": "PGC5MT",
    "planetary_stage_core_mock_display_outer": "PGC5OT"

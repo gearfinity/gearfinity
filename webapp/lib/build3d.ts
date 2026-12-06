@@ -797,6 +797,38 @@ export interface MissingPin {
   socket: WorldConn;
 }
 
+/** A pin: a part whose every connector is a male pin end (PS56, PL71, ...); the tray's rule too. */
+export function isPinPart(connectors: ConnectorDef[]): boolean {
+  return connectors.length > 0 && connectors.every((c) => c.type.startsWith("pin-") && c.gender === "male");
+}
+
+/** Does this pin end sit in this hole? Seated on it (matePair, as every joint is matched), or in
+ *  it across a face gap: on its line within POINT_TOL and up to PAT_GAP along it, the tolerance hole
+ *  patterns meet by. A pin Add pins seats in one face reaches the facing face's hole 0.5 mm on. */
+function pinInHole(end: WorldConn, hole: WorldConn, types: Record<string, ConnectorType>): boolean {
+  if (end.def.type !== hole.def.type || !canMate(end.def, hole.def)) return false;
+  if (matePair(end, hole, types)) return true;
+  if (end.axis.dot(hole.axis) > OPPOSED) return false;
+  const d = hole.pos.clone().sub(end.pos);
+  const along = d.dot(end.axis);
+  return Math.abs(along) <= PAT_GAP && d.addScaledVector(end.axis, -along).lengthSq() < POINT_TOL * POINT_TOL;
+}
+
+/**
+ * Pins a delete leaves floating: pins in `after` that sat in a hole of another part at one end or
+ * both in `before`, and sit in no hole of any part at either end in `after`. A pin that was not
+ * held before the delete is not the delete's doing and is left alone.
+ */
+export function loosePins(before: Placed[], after: Placed[], types: Record<string, ConnectorType>): number[] {
+  const pins = after.filter((p) => isPinPart(p.connectors));
+  if (!pins.length) return [];
+  const holesIn = (list: Placed[]) =>
+    list.filter((p) => !isPinPart(p.connectors)).flatMap((p) => worldConnectors(p).filter((w) => w.def.gender === "female" && w.def.type.startsWith("pin-")));
+  const held = (pin: Placed, holes: WorldConn[]) => worldConnectors(pin).some((e) => holes.some((h) => pinInHole(e, h, types)));
+  const was = holesIn(before), now = holesIn(after);
+  return pins.filter((p) => held(p, was) && !held(p, now)).map((p) => p.uid);
+}
+
 /** Pin sockets that meet a facing socket but hold no pin yet. */
 export function missingPins(placed: Placed[], pairs: MatePair[], used: Set<string>): MissingPin[] {
   const out: MissingPin[] = [];

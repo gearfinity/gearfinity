@@ -287,6 +287,7 @@ def spin_sets(parts, axes):
     import trimesh
 
     import detect
+    import fastinside
 
     if any(p["standin"] for p in parts):
         return {}
@@ -305,6 +306,7 @@ def spin_sets(parts, axes):
             meshes[id(p)] = m
         return meshes[id(p)]
 
+    hits = {}
     changed = True
     while changed:
         changed = False
@@ -315,16 +317,32 @@ def spin_sets(parts, axes):
                 if id(p) not in out:
                     continue
                 key, o, d = out[id(p)]
+                # a pair's answer does not change between passes: work it out once
+                memo_key = (id(p), id(q))
+                if memo_key in hits:
+                    hit = hits[memo_key]
+                    if hit >= 8:
+                        out[id(q)] = (key, o, d)
+                        changed = True
+                        break
+                    continue
                 hit = 0
                 for deg in (20, 45, 70):
                     R = _rot_about(o, d, np.radians(deg))
                     np.random.seed(3)
                     pts = mesh(p).sample(2500)
                     pts = pts @ R[:3, :3].T + R[:3, 3]
-                    ins = mesh(q).contains(pts)
+                    # only points inside q's bounding box can be inside q: test just those (same
+                    # result, and big scenes like the omnibox stay fast)
+                    lo, hi = mesh(q).bounds
+                    pts = pts[np.all((pts >= lo - 1e-6) & (pts <= hi + 1e-6), axis=1)]
+                    if len(pts) < 4:
+                        continue
+                    ins = fastinside.inside(mesh(q), pts)
                     if ins.sum() >= 4:
                         deep = np.abs(trimesh.proximity.signed_distance(mesh(q), pts[ins])) > 0.45
                         hit = max(hit, int(deep.sum()))
+                hits[memo_key] = hit
                 if hit >= 8:
                     out[id(q)] = (key, o, d)
                     changed = True

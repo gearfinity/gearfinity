@@ -24,7 +24,9 @@ import {
   settleSpin,
   suggestShaft,
   interfaceReport,
+  isPinPart,
   itemAt,
+  loosePins,
   vets,
   worldConnectors,
   type ConnectorDef,
@@ -84,7 +86,7 @@ import { cloud, CloudError, type BuildSummary } from "@/lib/cloud";
 import { makeZip } from "@/lib/zip";
 import { BuildScene, type Look } from "./BuildScene";
 import { geoKey, loadGeometry, loadSoup, registerBuildMeshes, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
-import { RunBar, type RunChoice } from "./RunBar";
+import { RunBar, type RunChoice, type RunEnds } from "./RunBar";
 import { BuildTree, type RowAction, type SelectMode } from "./BuildTree";
 import { PartsPanel } from "./PartsPanel";
 import { SelectionPanel } from "./SelectionPanel";
@@ -127,6 +129,47 @@ interface RunPick {
   w?: number[];
 }
 
+/** "Crank Handle CH2", or "Sun of PGC5MT" for a body other than the part's main one */
+function bodyLabel(uid: number, body: string, pid: Map<number, string>, parts: Record<string, TrayPart>): string {
+  const id = pid.get(uid) ?? "";
+  const n = parts[id]?.name ?? id;
+  return body === "main" ? `${n} ${id}` : `${body[0].toUpperCase()}${body.slice(1)} of ${id}`;
+}
+
+/** The two ends of the turning chain, each as its outermost moving part (lib/kin inputEnd and the
+ *  ratio part: a crank, a fan or a bare shaft end): the drive's rotor, and the rotor farthest from
+ *  it, with the output's signed rate. */
+function runEnds(plan: RunPlan | null, placed: Placed[], parts: Record<string, TrayPart>, mech: Record<string, MechPart>): RunEnds | null {
+  if (!plan?.ok || !plan.input) return null;
+  const pid = new Map(placed.map((p) => [p.uid, p.partId]));
+  const end = (uid: number, body: string) => ({ uid, value: body === "main" ? `${uid}` : `${uid}:${body}`, label: bodyLabel(uid, body, pid, parts) });
+  // the drive's own rotor, named by its outermost part (a crank handle or a bare shaft, not a sun gear)
+  const ie = plan.inputEnd ?? plan.input;
+  const input = end(ie.uid, ie.body);
+  const r = plan.ratio;
+  // two of the same part at the two ends (a crank handle on each shaft): say which is which
+  const outEnd = (uid: number, body: string) => {
+    const e = end(uid, body);
+    return e.label === input.label ? { ...e, label: `${e.label} (far end)` } : e;
+  };
+  const undriven = plan.notes.some((n) => n.kind === "undriven");
+  // a fan or crank that is in the build but not on the drive: what the far end is probably waiting for
+  const loose = [...new Set(plan.notes.filter((n) => n.kind === "undriven").flatMap((n) => n.uids))].map((u) => ({ u, id: pid.get(u) ?? "" }));
+  const waiting = loose.find((x) => mech[x.id]?.output === "fan") ?? loose.find((x) => mech[x.id]?.input === "crank");
+  if (r && !r.end) {
+    // the far rotor is only a gear inside a stage (a sun with nothing on it): never an output end
+    const inside = bodyLabel(pid.has(r.uid) ? r.uid : input.uid, "main", pid, parts);
+    const note = waiting
+      ? `Nothing turns at the far end yet: ${bodyLabel(waiting.u, "main", pid, parts)} is not connected to the drive.`
+      : `The far end of the drive is inside ${inside}, with nothing fitted to it.`;
+    return { input, output: null, rate: null, note };
+  }
+  if (!r) return { input, output: null, rate: null, note: undriven ? "Nothing else turns with this drive; the other parts are not connected to it." : "Nothing else turns with this drive." };
+  const q = plan.rates[r.key];
+  const sign = q && q.n.startsWith("-") ? -1 : 1;
+  return { input, output: outEnd(r.uid, r.body), rate: sign * r.value, note: undriven ? "Some parts are not on this chain." : null };
+}
+
 /** One choice per drivable rotor of a plan: parts that move together on one line are one rotor;
  *  a crank part stands for its rotor, a printed core's sun for a rotor with nothing else on it. */
 function runChoices(plan: RunPlan | null, placed: Placed[], parts: Record<string, TrayPart>, mech: Record<string, MechPart>): { choices: RunChoice[]; drivable: Set<number> } {
@@ -134,11 +177,7 @@ function runChoices(plan: RunPlan | null, placed: Placed[], parts: Record<string
   const drivable = new Set<number>();
   if (!plan) return { choices, drivable };
   const pid = new Map(placed.map((p) => [p.uid, p.partId]));
-  const name = (uid: number, body: string) => {
-    const id = pid.get(uid) ?? "";
-    const n = parts[id]?.name ?? id;
-    return body === "main" ? `${n} ${id}` : `${body[0].toUpperCase()}${body.slice(1)} of ${id}`;
-  };
+  const name = (uid: number, body: string) => bodyLabel(uid, body, pid, parts);
   const groups = new Map<string, { uid: number; body: string }[]>();
   for (const m of plan.motions) {
     if (m.steps.length !== 1 || mech[pid.get(m.uid) ?? ""]?.bodies.find((b) => b.id === m.body)?.role === "planet") continue;
@@ -437,6 +476,14 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   const [runActive, setRunActive] = useState(false);
   const [runPlaying, setRunPlaying] = useState(false);
   const [runRpm, setRunRpm] = useState(12);
+  /** the speed slider's top speed */
+  const [runMax, setRunMax] = useState(60);
+  const setMaxRpm = (m: number) => {
+    if (!Number.isFinite(m)) return;
+    const max = Math.round(Math.min(100000, Math.max(2, m)));
+    setRunMax(max);
+    setRunRpm((r) => Math.min(r, max));
+  };
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
@@ -448,6 +495,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   const runOpts = useMemo((): RunOpts => ({ run: runPick ?? undefined, hold: runHold.length ? runHold : undefined }), [runPick, runHold]);
   const plan = useMemo(() => (placed.length ? planRun(placed, mechAll, types, runOpts) : null), [placed, mechAll, types, runOpts]);
   const runSel = useMemo(() => runChoices(plan, placed, parts, mechAll), [plan, placed, parts, mechAll]);
+  const ends = useMemo(() => runEnds(plan, placed, parts, mechAll), [plan, placed, parts, mechAll]);
   const stopRun = () => {
     setRunActive(false);
     setRunPlaying(false);
@@ -530,7 +578,9 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     };
 
   useEffect(() => {
-    sceneRef.current?.paint(new Set(selected), collidingSet, look, new Set(hover));
+    // during an add preview the rest of the build is plain see-through: no selection tint and no
+    // pointer hover (the pointer is on the button), so the solid parts being previewed stand out
+    sceneRef.current?.paint(new Set(addPreview ? [] : selected), collidingSet, shownLook, new Set(addPreview ? [] : hover));
   });
 
   // ---- markers
@@ -737,7 +787,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   const pickTray = (id: string) => {
     const p = partOf(id);
     if (!p) return;
-    const pin = p.connectors.length > 0 && p.connectors.every((c) => c.type.startsWith("pin-") && c.gender === "male");
+    const pin = isPinPart(p.connectors);
     begin(makeItem(id, [p], types), pin);
   };
 
@@ -835,6 +885,20 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     const pairs = mates.pairs.filter((m) => m.points && mine.has(m.a.owner) !== mine.has(m.b.owner));
     return missingPins(placed, pairs, mates.used);
   }, [adjust, placed, mates]);
+  /** The pins a list of open holes takes, each given a uid by `uid`. Add pins places exactly these,
+   *  and its hover preview draws exactly these (with throwaway uids), so the two cannot drift. */
+  const pinsFor = (list: ReturnType<typeof missingPins>, uid: () => number): Placed[] => {
+    const made: Placed[] = [];
+    for (const m of list) {
+      const pinId = types[`${m.type}-pattern`]?.pin;
+      const pp = pinId ? partOf(pinId) : null;
+      const end = pp?.connectors.find((c) => c.type === m.type && c.gender === "male");
+      if (!pp || !end) continue;
+      const opts = mateOptions(m.socket, end, types, "pin");
+      if (opts.length) made.push({ uid: uid(), partId: pp.partId, file: pp.file, matrix: opts[0], group: null, connectors: pp.connectors });
+    }
+    return made;
+  };
 
   // a drive shaft the joint just made could take: open shaft sockets facing each other across it
   const jointShaft = useMemo(() => {
@@ -846,14 +910,25 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       return tp?.file ? { file: tp.file, bbox: tp.bbox, connectors: tp.connectors } : undefined;
     });
   }, [adjust, placed, types, parts]);
+  /** the shaft a suggestion places: Add drive shaft and its hover preview both use this */
+  const shaftFor = (sh: NonNullable<typeof jointShaft>, uid: number): Placed => ({
+    uid,
+    partId: sh.partId,
+    file: sh.file,
+    matrix: sh.matrix,
+    group: null,
+    connectors: sh.connectors,
+    custom: sh.custom,
+  });
   const addShaft = async () => {
     const sh = jointShaft;
     if (!sh) return;
+    setAddHover(null);
     setBusy(true);
     try {
       const l = await loadGeometry({ file: sh.file, custom: sh.custom });
       loaded.current.set(geoKey({ file: sh.file, custom: sh.custom }), l);
-      const shaft: Placed = { uid: nextUid++, partId: sh.partId, file: sh.file, matrix: sh.matrix, group: null, connectors: sh.connectors, custom: sh.custom };
+      const shaft = shaftFor(sh, nextUid++);
       // a part that turns freely on the axis (a fan prop) settles onto the shaft's keyed end
       setPlaced((cur) => settleSpin([...cur, shaft], new Set([shaft.uid])));
     } finally {
@@ -861,8 +936,18 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     }
   };
 
-  // where the alignment controls sit: just right of the placed item on screen
+  // where the alignment controls sit: just right of the placed item on screen, and always above the
+  // controls along the bottom of the view (the run bar, the isolate bar), whose height varies
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const alignRef = useRef<HTMLDivElement>(null);
+  const [overlayH, setOverlayH] = useState({ bottom: 0, align: 0 });
+  // measured after every render (both heights change with what the bars show); the guard ends it
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const bottom = Math.round(bottomRef.current?.offsetHeight ?? 0), align = Math.round(alignRef.current?.offsetHeight ?? 0);
+    if (bottom !== overlayH.bottom || align !== overlayH.align) setOverlayH({ bottom, align });
+  });
   const showAlign = !!adjust && !!adjustInfo && !pending && (adjustInfo.align !== "n/a" || jointPins.length > 0 || !!jointShaft);
   const anchorUids = showAlign ? adjust!.uids.join(",") : "";
   useEffect(() => {
@@ -876,6 +961,70 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     s.setAnchor(anchorUids.split(",").map(Number), setAnchor);
     return () => s.setAnchor(null);
   }, [anchorUids]);
+
+  // ---- Add pins / Add drive shaft preview: while the pointer (or keyboard focus) is on one of those
+  // buttons, what a click would add is drawn solid where it would go and every part in the build
+  // goes see-through. Only the looks passed to the scene change, never `look` itself, so leaving
+  // puts back exactly what was there (an isolate, hidden parts). Tied to the build it was made on:
+  // any change to the parts (the click itself) ends it.
+  const [addHover, setAddHover] = useState<{ kind: "pins" | "shaft"; on: Placed[] } | null>(null);
+  const addPreview = useMemo((): { kind: "pins" | "shaft"; parts: Placed[] } | null => {
+    if (!addHover || addHover.on !== placed || !showAlign) return null;
+    let u = 0;
+    const throwaway = () => --u; // negative: never a real uid
+    const made = addHover.kind === "pins" ? pinsFor(jointPins, throwaway) : jointShaft ? [shaftFor(jointShaft, throwaway())] : [];
+    return made.length ? { kind: addHover.kind, parts: made } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addHover, placed, showAlign, jointPins, jointShaft]);
+  // fetch what the buttons would add as soon as they show, so the preview is there on the first hover
+  useEffect(() => {
+    if (!showAlign) return;
+    preload([...pinsFor(jointPins, () => 0), ...(jointShaft ? [shaftFor(jointShaft, 0)] : [])]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAlign, jointPins, jointShaft]);
+  const addPreviewRef = useRef<{ kind: "pins" | "shaft"; parts: { partId: string; custom: number | null; m: number[] }[]; drawn: number } | null>(null);
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    if (!addPreview) {
+      s.setAddPreview(null);
+      addPreviewRef.current = null;
+      return;
+    }
+    const items: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; color: string }[] = [];
+    for (const p of addPreview.parts) {
+      const l = loaded.current.get(geoKey(p));
+      // still loading: drawn when it arrives (the load bumps a render)
+      if (l) items.push({ geometry: l.geometry, matrix: p.matrix, color: parts[p.partId]?.color ?? "#9ea2aa" });
+    }
+    s.setAddPreview(items);
+    addPreviewRef.current = {
+      kind: addPreview.kind,
+      parts: addPreview.parts.map((p) => ({ partId: p.partId, custom: p.custom?.length ?? null, m: p.matrix.elements.map((e) => Math.round(e * 1000) / 1000) })),
+      drawn: items.length,
+    };
+  });
+  /** the looks the scene draws: during an add preview every shown part goes see-through (hidden stay hidden) */
+  const shownLook = useMemo(() => {
+    if (!addPreview) return look;
+    const next: Record<number, Look> = {};
+    for (const p of placed) next[p.uid] = look[p.uid] === "hidden" ? "hidden" : "ghost";
+    return next;
+  }, [addPreview, look, placed]);
+  /** pointer enter / leave and keyboard focus / blur on an Add button; touch (no hover) just adds */
+  const focusFromPointer = useRef(0);
+  const addHoverProps = (kind: "pins" | "shaft") => ({
+    onPointerEnter: (e: { pointerType: string }) => {
+      if (e.pointerType !== "touch") setAddHover({ kind, on: placedRef.current });
+    },
+    onPointerLeave: () => setAddHover((cur) => (cur?.kind === kind ? null : cur)),
+    onPointerDown: () => (focusFromPointer.current = performance.now()),
+    onFocus: () => {
+      // focus that a tap or click brings is not keyboard focus
+      if (performance.now() - focusFromPointer.current > 600) setAddHover({ kind, on: placedRef.current });
+    },
+    onBlur: () => setAddHover((cur) => (cur?.kind === kind ? null : cur)),
+  });
 
   // ---- selection helpers
   const selParts = useMemo(() => placed.filter((p) => selected.includes(p.uid)), [placed, selected]);
@@ -891,11 +1040,22 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     setScrollTick((n) => n + 1);
   };
 
+  /** Delete parts, and with them any pin the delete leaves held at neither end (lib/build3d
+   *  loosePins); one change to the build, with a short note when pins went too. */
+  const deleteParts = (uids: number[]) => {
+    const gone = new Set(uids);
+    const cur = placedRef.current;
+    const rest = cur.filter((p) => !gone.has(p.uid));
+    const loose = new Set(loosePins(cur, rest, types));
+    for (const u of loose) gone.add(u);
+    setPlaced(cur.filter((p) => !gone.has(p.uid)));
+    setSelected((sel) => sel.filter((u) => !gone.has(u)));
+    setAdjust(null);
+    if (loose.size) setNotice(`Also removed ${loose.size} loose ${loose.size === 1 ? "pin" : "pins"}.`);
+  };
   const remove = () => {
     if (!selected.length) return;
-    setPlaced((cur) => cur.filter((p) => !selected.includes(p.uid)));
-    setSelected([]);
-    setAdjust(null);
+    deleteParts(selected);
   };
 
   const startMove = () => {
@@ -1041,15 +1201,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   // ---- pins the joined faces still need
   const pinsNeeded = useMemo(() => missingPins(placed, mates.pairs, mates.used), [placed, mates]);
   const addPins = (list: typeof pinsNeeded = pinsNeeded) => {
-    const made: Placed[] = [];
-    for (const m of list) {
-      const pinId = types[`${m.type}-pattern`]?.pin;
-      const pp = pinId ? partOf(pinId) : null;
-      const end = pp?.connectors.find((c) => c.type === m.type && c.gender === "male");
-      if (!pp || !end) continue;
-      const opts = mateOptions(m.socket, end, types, "pin");
-      if (opts.length) made.push({ uid: nextUid++, partId: pp.partId, file: pp.file, matrix: opts[0], group: null, connectors: pp.connectors });
-    }
+    setAddHover(null);
+    const made = pinsFor(list, () => nextUid++);
     if (made.length) setPlaced((cur) => [...cur, ...made]);
   };
 
@@ -1523,6 +1676,34 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     await loadDoc(doc, { notice: `Opened a shared build: ${doc.name}. This is your own copy to change.${kept ? ` What you had before is saved as "${kept}" (Open).` : ""}` });
     return true;
   };
+  /** ?module=<id> (the configurator's Open in builder): that official module as the visitor's own
+   *  build, keeping what they had, as a share link does */
+  const openModuleFromQuery = async (): Promise<boolean> => {
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("module");
+    if (!id) return false;
+    q.delete("module");
+    history.replaceState(null, "", window.location.pathname + (q.size ? `?${q}` : "") + window.location.hash);
+    const e = library.find((x) => x.id === id && x.tier === "module");
+    if (!e) {
+      setNotice("That module is not in the build tool yet.");
+      return true;
+    }
+    let kept: string | null = null;
+    const st = loadStore();
+    if (allParts.length) kept = keepCurrent("Before opening a module");
+    else if (st.draft?.parts.length) {
+      try {
+        kept = saveBuild("Before opening a module", st.draft).name;
+      } catch {
+        kept = null;
+      }
+    }
+    await loadDoc(parseDoc(e.doc), {
+      notice: `Opened ${e.doc.name} from the configurator. This is your own copy to change.${kept ? ` What you had before is saved as "${kept}" (Open).` : ""}`,
+    });
+    return true;
+  };
   useEffect(() => {
     let alive = true;
     // the share page shows its build and never touches what this browser keeps
@@ -1535,7 +1716,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       const st = loadStore();
       setMine(st.assemblies);
       const told = takeNextNotice();
-      const fromHash = await openSharedFromHash();
+      const fromHash = (await openSharedFromHash()) || (await openModuleFromQuery());
       if (!alive) return;
       if (!fromHash && !new URLSearchParams(window.location.search).get("inspect") && st.draft?.parts.length) {
         if (st.draftOf?.startsWith(CLOUD_DRAFT)) {
@@ -1717,11 +1898,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     const uids = r.kind === "part" ? [r.uid] : r.uids;
     if (a === "dissolve" && r.kind === "asm") ungroup(r.id);
     if (a === "rename" && r.kind === "asm") startRename(r.id);
-    if (a === "delete") {
-      setPlaced((cur) => cur.filter((p) => !uids.includes(p.uid)));
-      setSelected((cur) => cur.filter((u) => !uids.includes(u)));
-      setAdjust(null);
-    }
+    if (a === "delete") deleteParts(uids);
   };
 
   useEffect(() => {
@@ -1798,6 +1975,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       hoverMarker,
       hover,
       previewRef,
+      addPreviewRef,
+      previewAdd: (kind) => setAddHover(kind ? { kind, on: placedRef.current } : null),
       hoverAt: (x, y) => {
         // the per-frame hover work, run now (the checks time it without waiting for a frame)
         moveAt.current = { x, y };
@@ -1839,7 +2018,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       store: () => loadStore(),
       isolate: (mode, uids) => (mode ? startIsolate(mode, uids ?? selected) : exitIsolate()),
       isolateState: isolate ? { mode: isolate.mode, uids: isolate.uids, prev: isolate.prev } : null,
-      runState: { active: runActive, playing: runPlaying, ok: !!plan?.ok, error: plan && plan.reason === "locked" ? (plan.message ?? null) : null, rpm: runRpm, reversed: runDir === -1 },
+      runState: { active: runActive, playing: runPlaying, ok: !!plan?.ok, error: plan && plan.reason === "locked" ? (plan.message ?? null) : null, rpm: runRpm, reversed: runDir === -1, maxRpm: runMax, ends },
       run: {
         plan: (o) => runSummary(planRun(placedRef.current, mechAll, types, { ...runOpts, ...(o?.input ? { input: o.input } : {}), ...(o?.w ? { w: o.w } : {}), ...(o?.hold ? { hold: o.hold } : {}) })),
         start: (o) => {
@@ -1854,6 +2033,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
           setRunHold([]);
         },
         set: (o) => {
+          if (o.max !== undefined) setMaxRpm(o.max);
           if (o.rpm !== undefined) setRunRpm(o.rpm);
           if (o.reversed !== undefined) setRunDir(o.reversed ? -1 : 1);
           if (o.input) setRunPick({ uid: o.input.uid, body: o.input.body });
@@ -1866,6 +2046,14 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
         },
         pose: () => sceneRef.current?.runPose() ?? [],
         theta: () => sceneRef.current?.runTheta() ?? 0,
+        speed: () => sceneRef.current?.runSpeed() ?? null,
+        advance: (seconds) => {
+          const sc = sceneRef.current;
+          if (!sc) return 0;
+          const t0 = sc.runTheta();
+          sc.tickRun(seconds);
+          return sc.runTheta() - t0;
+        },
         frameMs: () => sceneRef.current?.runFrameStats().frameMs ?? null,
         frameStats: () => sceneRef.current?.runFrameStats() ?? null,
         residual: () => {
@@ -2003,10 +2191,11 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
                 anchor
                   ? {
                       left: Math.max(4, Math.min(anchor.x + 12, (holder.current?.clientWidth ?? 320) - 244)),
-                      top: Math.max(48, Math.min(anchor.y - 40, (holder.current?.clientHeight ?? 320) - 150)),
+                      top: Math.max(48, Math.min(anchor.y - 40, (holder.current?.clientHeight ?? 320) - overlayH.bottom - (overlayH.align || 110) - 16)),
                     }
                   : { left: 8, top: 48 }
               }
+              ref={alignRef}
               onPointerDown={(e) => e.stopPropagation()}
               onPointerUp={(e) => e.stopPropagation()}
               data-testid="align-bar"
@@ -2030,7 +2219,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
                 </span>
               )}
               {jointPins.length > 0 && (
-                <button className={`${btn} min-h-9`} onClick={() => addPins(jointPins)} data-testid="add-joint-pins">
+                <button className={`${btn} min-h-9`} onClick={() => addPins(jointPins)} {...addHoverProps("pins")} data-testid="add-joint-pins">
                   Add {jointPins.length} pins
                 </button>
               )}
@@ -2038,6 +2227,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
                 <button
                   className={`${btn} min-h-9`}
                   onClick={() => void addShaft()}
+                  {...addHoverProps("shaft")}
                   disabled={busy}
                   data-testid="add-joint-shaft"
                   data-part={jointShaft.partId}
@@ -2094,9 +2284,9 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               {confirmClear ? "Click again to clear" : "Clear build"}
             </button>
           )}
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col items-center gap-1.5 [&>*]:pointer-events-auto">
+          <div ref={bottomRef} className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col items-center gap-1.5 [&>*]:pointer-events-auto">
           {isolate && (
-            <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#15171c]/90 px-2 py-1.5 text-sm text-white/80" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} data-testid="isolate-bar">
+            <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#15171c]/90 px-2 py-1.5 text-sm text-white/80" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()} data-testid="isolate-bar">
               <span className="whitespace-nowrap">
                 Isolated: {isolate.uids.length} {isolate.uids.length === 1 ? "part" : "parts"}
               </span>
@@ -2128,6 +2318,15 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               plan={plan}
               playing={runActive && runPlaying && plan.ok}
               rpm={runRpm}
+              maxRpm={runMax}
+              ends={ends}
+              onMax={setMaxRpm}
+              onSwap={() => ends?.output && pickRunInput(ends.output.value)}
+              onShow={(uid) => {
+                setAdjust(null);
+                setSelected([uid]);
+                setScrollTick((n) => n + 1);
+              }}
               inputs={runSel.choices}
               inputValue={runInputValue}
               compact={narrow}

@@ -32,6 +32,9 @@ RUN_OUT = os.path.join(WEBAPP, "data", "run-expected.json")
 
 STAGE_IDS = ("PGC", "PCB5", "PCT5", "PGSB62", "PSC")
 CRANK_IDS = ("CP", "CSS", "CH2", "CH1")
+# the Omnibox Core: cube frame and bevel train; its port cranks are claimed with it
+OMNI_IDS = ("BCF", "BG20D", "BG15D", "BGS15", "BSP15", "BDS15")
+PORT_PLATES = ("PCP2", "PCP1")
 FAN_IDS = ("FC", "FF", "RB-2")
 
 
@@ -126,6 +129,42 @@ def claim(sel, parts, free, mates, cdata):
         subs = [{"name": "Planet carrier", "src": "planet-carrier", "parts": carrier, "subs": []}]
         subs += [{"name": "Cover", "src": "stage-cover", "parts": [c], "subs": [], "touch": True} for c in covers]
         return {"name": sel["name"], "src": "planetary-stage", "parts": rest, "subs": subs}
+    if kind in ("omnibox-core", "port-crank"):
+        # a port crank: the crank shaft a BDS15C sits in, that shaft, and the sleeve, handle and port
+        # plate nearest it. The top port's (PCP2) first, then the side ports' (PCP1)
+        cranks = []
+        for s in [i for i in free if parts[i]["id"] == "BDS15C"]:
+            cs = [j for j in mates.get(s, set()) if j in free and parts[j]["id"] == "CS5"]
+            if len(cs) != 1:
+                continue
+            at = centre(parts[cs[0]], cdata)
+            rest = free - {s, cs[0]}
+            # the sleeve and handle on the crank shaft's stage (the scene tags each port), else the nearest
+            same = {i for i in rest if parts[i]["stage"] == parts[cs[0]]["stage"]}
+            got = []
+            for want in ("CSS", "CH2"):
+                got += _nearest(parts, same if any(parts[i]["id"] == want for i in same) else rest, (want,), at, cdata)
+            plate = _nearest(parts, rest - set(got), PORT_PLATES, at, cdata)
+            plate = min(plate, key=lambda i: float(np.linalg.norm(centre(parts[i], cdata) - at))) if plate else None
+            node = {"name": "", "src": "port-crank", "parts": [s, cs[0]] + got + ([plate] if plate is not None else []), "subs": [],
+                    "touch": True}
+            cranks.append((0 if plate is not None and parts[plate]["id"] == "PCP2" else 1, len(cranks), node))
+        cranks.sort(key=lambda c: c[:2])
+        for top, _, node in cranks:
+            node["name"] = "Port crank, top" if top == 0 else "Port crank, side"
+            if top:
+                node["expect"] = PORT_CRANK_SIDE
+        if kind == "port-crank":
+            if not cranks:
+                return None
+            node = cranks[0][2]
+            node["name"] = sel["name"]
+            return node
+        taken = set(i for _, _, n in cranks for i in n["parts"])
+        mine = [i for i in free if parts[i]["id"] in OMNI_IDS and i not in taken]
+        if not mine:
+            return None
+        return {"name": sel["name"], "src": "omnibox-core", "parts": mine, "subs": [n for _, _, n in cranks]}
     raise ValueError(f"unknown selector kind {kind}")
 
 
@@ -336,6 +375,7 @@ def fit_sleeves(sub, cdata):
     import trimesh
 
     import detect
+    import fastinside
     from build_modules import _rot_about, world_connectors
 
     stls = detect.mesh_files()
@@ -347,7 +387,11 @@ def fit_sleeves(sub, cdata):
         return m
 
     def cut(shaft_pts, sleeve):
-        ins = sleeve.contains(shaft_pts)
+        lo, hi = sleeve.bounds  # only points in its bounding box can be inside it
+        shaft_pts = shaft_pts[np.all((shaft_pts >= lo - 1e-6) & (shaft_pts <= hi + 1e-6), axis=1)]
+        if len(shaft_pts) < 4:
+            return 0
+        ins = fastinside.inside(sleeve, shaft_pts)
         if ins.sum() < 4:
             return 0
         return int((np.abs(trimesh.proximity.signed_distance(sleeve, shaft_pts[ins])) > 0.45).sum())
@@ -439,6 +483,22 @@ def _stack(n):
 
 ONE_COVER = {"PSC": 1, "PS54": 4}
 
+# the omnibox: the side ports' cranks carry a PCP1 (5 pins) where the top one has a PCP2 (10).
+# Each crank handle's PL71 is added by the scene prep (the omnibox assembly does not model it)
+PORT_CRANK_SIDE = {"BDS15C": 1, "CS5": 1, "CSS": 1, "CH2": 1, "PL71": 1, "PCP1": 1, "PS54": 5}
+OMNI_CRANK = {"CP": 1, "CSS": 1, "CS5": 1, "CH2": 1, "PL71": 1}
+
+
+def _omnibox_module():
+    return [
+        {"kind": "omnibox-core", "name": "Omnibox core"},
+        {"kind": "crank-drive", "end": "slow", "name": "Crank, slow end", "expect": {**OMNI_CRANK, "DS5OL": 1}, "inner_expect": OMNI_CRANK},
+        {"kind": "stage", "stage": 0, "name": "Stage 1", "expect": STAGE_NO_SHAFT},
+        {"kind": "stage", "stage": 1, "name": "Stage 2", "expect": STAGE_NO_SHAFT},
+        {"kind": "crank-drive", "end": "fast", "name": "Crank, fast end", "expect": {**OMNI_CRANK, "DS5IL": 1}, "inner_expect": OMNI_CRANK},
+        {"kind": "handle", "name": "Carry handle", "expect": {"HP3": 1, "HPB3": 1, "H": 2}},
+    ]
+
 ASSEMBLIES = [
     # building blocks
     {"id": "planet-carrier", "tier": "block", "scene": "cfg_planetary_stage_single", "name": "Planet carrier",
@@ -470,6 +530,9 @@ ASSEMBLIES = [
     {"id": "carry-handle", "tier": "group", "scene": "cfg_fan_2-stage", "name": "Carry handle",
      "blurb": "Handle plate with both handle halves and its pin.",
      "subs": [{"kind": "handle", "name": "Carry handle"}], "inline": True, "parts": 4},
+    {"id": "port-crank", "tier": "group", "scene": "cfg_omnibox_core", "name": "Port crank",
+     "blurb": "An omnibox port crank: port plate PCP2 with its ten pins, sleeve, crank shaft, handle with its pin, and the BDS15C shaft into the bevel gear.",
+     "subs": [{"kind": "port-crank", "name": "Port crank"}], "inline": True, "parts": 16},
     # the official modules (planetary-stage above is "stages only, 1 stage")
     {"id": "stages-2-stage", "tier": "module", "scene": "cfg_stages_2-stage", "name": "Stages only, 2 stages",
      "blurb": "Two planetary stages stacked, about 26:1. Ends in a stage cover each side.", "subs": _stack(2), "shaft": "DS5O"},
@@ -487,6 +550,14 @@ ASSEMBLIES = [
      "blurb": "Fan module: a crank turns two stages and the fan, gearbox cover GC2, carry handle.", "subs": _fan_module(2)},
     {"id": "fan-3-stage", "tier": "module", "scene": "cfg_fan_3-stage", "name": "Fan, 3 stages",
      "blurb": "Fan module: a crank turns three stages and the fan, gearbox cover halves GC3, carry handle.", "subs": _fan_module(3)},
+    {"id": "omnibox-core", "tier": "module", "scene": "cfg_omnibox_core", "name": "Omnibox Core",
+     "blurb": "The bevel cube: frame, two 20-tooth and four 15-tooth bevel gears, and a crank on the top and both side ports. "
+              "Any crank turns all the others.",
+     "subs": [{"kind": "omnibox-core", "name": "Omnibox core"}], "inline": True, "parts": 54},
+    {"id": "omnibox-module", "tier": "module", "scene": "cfg_omnibox_module", "name": "Omnibox Module",
+     "blurb": "The Omnibox Core between two planetary stages, a crank at each end, two GC1 covers and the carry handle. "
+              "About 26:1 end to end; the port cranks turn at 4/3 of the core's 20-tooth gears.",
+     "subs": _omnibox_module()},
 ]
 
 # tray order: modules (stages only, crank, fan), then groups, then building blocks
@@ -532,6 +603,7 @@ def run_hint(spec, scene, parts, order, axes):
                    "standin": bool(parts[i]["standin"])} for i in order],
         "stages": [st.get("rates") for st in (scene.get("kinematics") or {}).get("stages", [])],
         "teeth": [st.get("teeth") for st in (scene.get("kinematics") or {}).get("stages", [])],
+        "axes": [(st.get("axis") or {}).get("dir") for st in (scene.get("kinematics") or {}).get("stages", [])],
     }
     return hint, expected
 

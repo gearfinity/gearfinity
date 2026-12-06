@@ -4,6 +4,7 @@ import ConfiguratorShell from "@/components/ConfiguratorShell";
 import { config, isPreviewModule, MODULE_IDS } from "@/lib/config";
 import { PREVIEW_PART_NAMES } from "@/lib/preview-modules";
 import { partsCatalog } from "@/lib/parts-server";
+import { builderModulesFor } from "@/lib/builder-data";
 
 export function generateStaticParams() {
   return MODULE_IDS.map((id) => ({ module: id }));
@@ -30,7 +31,8 @@ export default async function BuildPage({
 }) {
   const { module: id } = await params;
   if (!config.modules[id]) notFound();
-  if (!isPreviewModule(id)) return <ConfiguratorShell moduleId={id} parts={partsCatalog()} />;
+  if (!isPreviewModule(id))
+    return <ConfiguratorShell moduleId={id} parts={partsCatalog()} builderModules={builderModulesFor(id, Object.keys(config.modules[id].variants))} />;
   // provisional parts have no catalogue row yet: give them a name for the print-settings list
   const parts = { ...partsCatalog() };
   for (const [pid, name] of Object.entries(PREVIEW_PART_NAMES))

@@ -15,10 +15,14 @@
 //    are integers (tooth counts); one that is not within 0.05 of an integer means the gears are
 //    not truly in mesh, and the equation is dropped with a `near` note. Solved exactly over
 //    BigInt rationals (lib/rational.ts).
+//    Gears of different parts (bevel gears, mech.json `gears`) mesh when their pitch-cone apexes
+//    meet (0.6 mm; a near note up to 2 mm), the angle between their axes is the sum of their cone
+//    angles (2 deg) and their modules agree (5%). Their pitch point is on both outer pitch circles,
+//    the tangent across both axes; the equation is the same as for the gears of one part.
 //
 // Imports use explicit extensions (as lib/doc.ts does) so Node can test this file directly.
 import * as THREE from "three";
-import { findMates, type ConnectorType, type Placed } from "./build3d.ts";
+import { connKey, findMates, type ConnectorType, type Placed } from "./build3d.ts";
 import { defaultMech, type MechPart } from "./mech.ts";
 import * as R from "./rational.ts";
 import type { Q } from "./rational.ts";
@@ -69,14 +73,20 @@ export interface RunPlan {
   /** locked: the parts that make it so */
   conflict?: number[];
   input?: { uid: number; body: string; key: string };
+  /** the outermost part turning with the input (a crank handle, a fan, a bare shaft end): the
+   *  chain's input end as a person would point at it; the same rotor as `input` */
+  inputEnd?: { uid: number; body: string; key: string };
   /** unit angular velocity of the input */
   w?: number[];
   motions: RunMotion[];
   /** every body's total rate, exact ("0" for still bodies): turns per input turn, signed against
    *  the input's direction (about the body's own axis where that is not parallel to the input's) */
   rates: Record<string, { n: string; d: string }>;
-  /** the rotor farthest from the input, as turns per input turn (absolute) */
-  ratio?: { key: string; uid: number; body: string; n: string; d: string; value: number };
+  /** the rotor farthest from the input, as turns per input turn (absolute); uid/body/key are its
+   *  outermost part (see inputEnd). `end`: that part is an outer end a person can see turn (a crank,
+   *  a fan, a free shaft end); false when the far rotor is only a gear inside a stage (a sun with
+   *  nothing fitted to it), which is no output */
+  ratio?: { key: string; uid: number; body: string; n: string; d: string; value: number; end: boolean };
   notes: RunNote[];
 }
 
@@ -190,7 +200,16 @@ export function planRun(
     (adj.get(a) ?? adj.set(a, []).get(a)!).push(b);
     (adj.get(b) ?? adj.set(b, []).get(b)!).push(a);
   };
-  const { pairs, through } = findMates(placed, types);
+  const { pairs, through, used } = findMates(placed, types);
+  // a part with a free 5:1 shaft end sticking out: the outer end of its rotor
+  const openShaftEnd = new Set(
+    placed.filter((p) => p.connectors.some((c) => c.type === "shaft5" && c.gender === "male" && !used.has(connKey(p.uid, c.id)))).map((p) => p.uid),
+  );
+  const outerEnd = (r: { bodies: BodyNode[] }) =>
+    r.bodies.find((b) => !b.virtual && b.role === "main" && partMech.get(b.uid)?.input === "crank") ??
+    r.bodies.find((b) => !b.virtual && partMech.get(b.uid)?.output === "fan") ??
+    r.bodies.find((b) => !b.virtual && b.role === "main" && openShaftEnd.has(b.uid));
+  const outermost = (r: { bodies: BodyNode[] }) => outerEnd(r) ?? representative(r, partMech);
   for (const m of pairs) lock(bodyOf(m.a.owner, m.a.def.id), bodyOf(m.b.owner, m.b.def.id));
   for (const t of through) lock(bodyOf(t.shaft.owner, t.shaft.def.id), bodyOf(t.socket.owner, t.socket.def.id));
 
@@ -348,6 +367,60 @@ export function planRun(
       }
       for (const [u, v] of [...row]) if (v === 0) row.delete(u);
       if (row.size) eqs.push({ row, uids: [p.uid], keys: [ka, kb] });
+    }
+  }
+
+  // ---- 5b. gears of different parts (bevel pairs) ----
+  interface WGear { uid: number; key: string; apex: THREE.Vector3; d: THREE.Vector3; z: number; m: number; cone: number }
+  const wgears: WGear[] = [];
+  for (const p of placed) {
+    const mp = partMech.get(p.uid)!;
+    if (!mp.gears?.length) continue;
+    const nm = new THREE.Matrix3().setFromMatrix4(p.matrix);
+    for (const g of mp.gears) {
+      wgears.push({ uid: p.uid, key: `${p.uid}:${g.body}`, apex: v3(g.apex).applyMatrix4(p.matrix), d: v3(g.dir).applyMatrix3(nm).normalize(), z: g.z, m: g.m, cone: g.cone });
+    }
+  }
+  for (let i = 0; i < wgears.length; i++) {
+    for (let j = i + 1; j < wgears.length; j++) {
+      const a = wgears[i], b = wgears[j];
+      if (a.uid === b.uid) continue;
+      if (Math.abs(a.m - b.m) > 0.05 * Math.max(a.m, b.m)) continue;
+      const between = Math.acos(Math.max(-1, Math.min(1, a.d.dot(b.d))));
+      if (between < AXIS_ANGLE || Math.abs(between - (a.cone + b.cone)) > AXIS_ANGLE) continue;
+      const gap = a.apex.distanceTo(b.apex);
+      if (gap > LINE_NEAR) continue;
+      if (gap > LINE_GAP) {
+        notes.push({ kind: "near", what: "mesh", gapMm: round3(gap), uids: [a.uid, b.uid],
+          message: `The gears of ${label(a.uid)} and ${label(b.uid)} are ${round3(gap)} mm out of true mesh, so they are not driven together.` });
+        continue;
+      }
+      const m = (a.m + b.m) / 2;
+      const apex = a.apex.clone().add(b.apex).multiplyScalar(0.5);
+      // outer pitch point: on a's pitch cone at a's cone angle from its axis, toward b's axis
+      const across = b.d.clone().addScaledVector(a.d, -b.d.dot(a.d)).normalize();
+      const ro = (m * a.z) / 2 / Math.sin(a.cone);
+      const c = apex.clone().addScaledVector(a.d, ro * Math.cos(a.cone)).addScaledVector(across, ro * Math.sin(a.cone));
+      const t = a.d.clone().cross(b.d).normalize();
+      const row = new Map<number, number>();
+      let worst = 0;
+      const addChain = (steps: Step[], sgn: number) => {
+        for (const s of steps) {
+          const x = s.d.clone().cross(c.clone().sub(s.o)).dot(t) / (m / 2);
+          const k = Math.round(x);
+          worst = Math.max(worst, Math.abs(x - k));
+          row.set(s.u, (row.get(s.u) ?? 0) + sgn * k);
+        }
+      };
+      addChain(chain(a.key), 1);
+      addChain(chain(b.key), -1);
+      if (worst > SNAP) {
+        notes.push({ kind: "near", what: "mesh", gapMm: round3((worst * m) / 2), uids: [a.uid, b.uid],
+          message: `The gears of ${label(a.uid)} and ${label(b.uid)} are ${round3((worst * m) / 2)} mm out of true mesh, so they are not driven together.` });
+        continue;
+      }
+      for (const [u, v] of [...row]) if (v === 0) row.delete(u);
+      if (row.size) eqs.push({ row, uids: [a.uid, b.uid], keys: [a.key, b.key] });
     }
   }
 
@@ -608,15 +681,18 @@ export function planRun(
   }
   let ratio: RunPlan["ratio"];
   if (far && x.has(far.u)) {
-    const rep = representative(far, partMech);
+    const rep = outermost(far);
     const a = R.abs(x.get(far.u)!);
-    ratio = { key: rep.key, uid: rep.uid, body: rep.id, ...R.toPlain(a), value: R.toNumber(a) };
+    ratio = { key: rep.key, uid: rep.uid, body: rep.id, ...R.toPlain(a), value: R.toNumber(a), end: !!outerEnd(far) };
   }
 
   const inNode = nodes.get(inKey)!;
+  const inRotor = rotorOf.get(uf.find(inKey));
+  const inEnd = inNode.role !== "planet" && inRotor ? outermost(inRotor) : inNode;
   return {
     ok: true,
     input: { uid: inNode.uid, body: inNode.id, key: inKey },
+    inputEnd: { uid: inEnd.uid, body: inEnd.id, key: inEnd.key },
     w: arr(inDir.clone().multiplyScalar(sgn)),
     motions,
     rates,

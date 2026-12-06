@@ -191,6 +191,13 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -555,6 +562,18 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -1091,6 +1110,23 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -1395,6 +1431,13 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -1871,6 +1914,18 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -2526,6 +2581,23 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -2823,6 +2895,13 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -3292,6 +3371,18 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
    ]
   },
   {
@@ -3940,6 +4031,1461 @@
      "planet": 22,
      "ring": 58
     }
+   ],
+   "axes": [
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "omnibox-core",
+   "input": {
+    "u": 2,
+    "b": null
+   },
+   "w": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "drive": "carrier",
+   "direction": 1,
+   "parts": [
+    {
+     "u": 1,
+     "p": "BDS15C",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 2,
+     "p": "CH2",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 3,
+     "p": "CS5",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 4,
+     "p": "CSS",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 5,
+     "p": "PCP2",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 6,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 7,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 8,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 9,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 10,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 11,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 12,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 13,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 14,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 15,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 16,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 17,
+     "p": "BDS15C",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 18,
+     "p": "CH2",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 19,
+     "p": "CS5",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 20,
+     "p": "CSS",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 21,
+     "p": "PCP1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 22,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 23,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 24,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 25,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 26,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 27,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 28,
+     "p": "BDS15C",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 29,
+     "p": "CH2",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 30,
+     "p": "CS5",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 31,
+     "p": "CSS",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 32,
+     "p": "PCP1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 33,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 34,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 35,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 36,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 37,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 38,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 39,
+     "p": "BCF",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 40,
+     "p": "BDS15",
+     "role": "carrier",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 41,
+     "p": "BG15D",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 42,
+     "p": "BG15D",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 43,
+     "p": "BG15D",
+     "role": "carrier",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 44,
+     "p": "BG15D",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 45,
+     "p": "BG20D",
+     "role": "carrier",
+     "stage": 4,
+     "standin": false
+    },
+    {
+     "u": 46,
+     "p": "BG20D",
+     "role": "carrier",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 47,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 48,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 49,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 50,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 51,
+     "p": "BSP15",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 52,
+     "p": "BSP15",
+     "role": "carrier",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 53,
+     "p": "BSP15",
+     "role": "carrier",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 54,
+     "p": "BSP15",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    }
+   ],
+   "stages": [
+    {
+     "sun": 0.0,
+     "carrier": 1.0,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": 0.0,
+     "carrier": 1.0,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": 0.0,
+     "carrier": 1.0,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": 0.0,
+     "carrier": 1.0,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": 0.0,
+     "carrier": -0.75,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": 0.0,
+     "carrier": 0.75,
+     "planet": 0.0,
+     "ring": 0.0
+    }
+   ],
+   "teeth": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "axes": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "omnibox-module",
+   "input": {
+    "u": 55,
+    "b": null
+   },
+   "w": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "drive": "carrier",
+   "direction": 1,
+   "parts": [
+    {
+     "u": 1,
+     "p": "BDS15C",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 2,
+     "p": "CH2",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 3,
+     "p": "CS5",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 4,
+     "p": "CSS",
+     "role": "static",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 5,
+     "p": "PCP2",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 6,
+     "p": "PL71",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 7,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 8,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 9,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 10,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 11,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 12,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 13,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 14,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 15,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 16,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 17,
+     "p": "BDS15C",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 18,
+     "p": "CH2",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 19,
+     "p": "CS5",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 20,
+     "p": "CSS",
+     "role": "static",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 21,
+     "p": "PCP1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 22,
+     "p": "PL71",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 23,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 24,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 25,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 26,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 27,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 28,
+     "p": "BDS15C",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 29,
+     "p": "CH2",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 30,
+     "p": "CS5",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 31,
+     "p": "CSS",
+     "role": "static",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 32,
+     "p": "PCP1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 33,
+     "p": "PL71",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 34,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 35,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 36,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 37,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 38,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 39,
+     "p": "BCF",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 40,
+     "p": "BDS15",
+     "role": "sun",
+     "stage": 4,
+     "standin": false
+    },
+    {
+     "u": 41,
+     "p": "BG15D",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 42,
+     "p": "BG15D",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 43,
+     "p": "BG15D",
+     "role": "sun",
+     "stage": 4,
+     "standin": false
+    },
+    {
+     "u": 44,
+     "p": "BG15D",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 45,
+     "p": "BG20D",
+     "role": "sun",
+     "stage": 6,
+     "standin": false
+    },
+    {
+     "u": 46,
+     "p": "BG20D",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 47,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 48,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 49,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 50,
+     "p": "BGS15",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 51,
+     "p": "BSP15",
+     "role": "sun",
+     "stage": 2,
+     "standin": false
+    },
+    {
+     "u": 52,
+     "p": "BSP15",
+     "role": "sun",
+     "stage": 3,
+     "standin": false
+    },
+    {
+     "u": 53,
+     "p": "BSP15",
+     "role": "sun",
+     "stage": 4,
+     "standin": false
+    },
+    {
+     "u": 54,
+     "p": "BSP15",
+     "role": "sun",
+     "stage": 5,
+     "standin": false
+    },
+    {
+     "u": 55,
+     "p": "CH2",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 56,
+     "p": "CP",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 57,
+     "p": "CS5",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 58,
+     "p": "CSS",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 59,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 60,
+     "p": "DS5OL",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 61,
+     "p": "PCB5",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 62,
+     "p": "PCT5",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 63,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 64,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 65,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 66,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 67,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 68,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 69,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 70,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 71,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 72,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 73,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 74,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 75,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 76,
+     "p": "PSC",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 77,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 78,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 79,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 80,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 81,
+     "p": "PSC",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 82,
+     "p": "PGC5MT",
+     "role": "ring",
+     "stage": 0,
+     "standin": true
+    },
+    {
+     "u": 83,
+     "p": "PCB5",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 84,
+     "p": "PCT5",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 85,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 86,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 87,
+     "p": "PGSB62",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 88,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 89,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 90,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 91,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 92,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 93,
+     "p": "PL71",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 94,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 95,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 96,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 97,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 98,
+     "p": "PSC",
+     "role": "static",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 99,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 100,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 101,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 102,
+     "p": "PS54",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 103,
+     "p": "PSC",
+     "role": "static",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 104,
+     "p": "PGC5MT",
+     "role": "ring",
+     "stage": 1,
+     "standin": true
+    },
+    {
+     "u": 105,
+     "p": "CH2",
+     "role": "sun",
+     "stage": 7,
+     "standin": false
+    },
+    {
+     "u": 106,
+     "p": "CP",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 107,
+     "p": "CS5",
+     "role": "sun",
+     "stage": 7,
+     "standin": false
+    },
+    {
+     "u": 108,
+     "p": "CSS",
+     "role": "static",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 109,
+     "p": "PL71",
+     "role": "sun",
+     "stage": 7,
+     "standin": false
+    },
+    {
+     "u": 110,
+     "p": "DS5IL",
+     "role": "sun",
+     "stage": 7,
+     "standin": false
+    },
+    {
+     "u": 111,
+     "p": "H",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 112,
+     "p": "H",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 113,
+     "p": "HP3",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 114,
+     "p": "HPB3",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 115,
+     "p": "BSS20",
+     "role": "sun",
+     "stage": 6,
+     "standin": false
+    },
+    {
+     "u": 116,
+     "p": "BSS20",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 117,
+     "p": "DS5IL",
+     "role": "sun",
+     "stage": 6,
+     "standin": false
+    },
+    {
+     "u": 118,
+     "p": "DS5OL",
+     "role": "carrier",
+     "stage": 1,
+     "standin": false
+    },
+    {
+     "u": 119,
+     "p": "GC1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    },
+    {
+     "u": 120,
+     "p": "GC1",
+     "role": "static",
+     "stage": 0,
+     "standin": false
+    }
+   ],
+   "stages": [
+    {
+     "sun": 5.142857142857143,
+     "carrier": 1.0,
+     "planet": -1.6363636363636362,
+     "ring": 0.0
+    },
+    {
+     "sun": -26.44897959183674,
+     "carrier": -5.142857142857143,
+     "planet": 8.415584415584416,
+     "ring": 0.0
+    },
+    {
+     "sun": -6.857142857142858,
+     "carrier": 0,
+     "planet": 0,
+     "ring": 0
+    },
+    {
+     "sun": -6.857142857142858,
+     "carrier": 0,
+     "planet": 0,
+     "ring": 0
+    },
+    {
+     "sun": -6.857142857142858,
+     "carrier": 0,
+     "planet": 0,
+     "ring": 0
+    },
+    {
+     "sun": -6.857142857142858,
+     "carrier": 0,
+     "planet": 0,
+     "ring": 0
+    },
+    {
+     "sun": 5.142857142857143,
+     "carrier": 0.0,
+     "planet": 0.0,
+     "ring": 0.0
+    },
+    {
+     "sun": -26.44897959183674,
+     "carrier": 0.0,
+     "planet": 0.0,
+     "ring": 0.0
+    }
+   ],
+   "teeth": [
+    {
+     "sun": 14,
+     "planet": 22,
+     "ring": 58
+    },
+    {
+     "sun": 14,
+     "planet": 22,
+     "ring": 58
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "axes": [
+    [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0
+    ]
    ]
   }
  ]

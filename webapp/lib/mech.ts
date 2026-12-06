@@ -56,6 +56,20 @@ export interface MechJournal {
   half: number;
 }
 
+/** A gear that meshes with a gear of another part (a bevel gear). `apex` is its pitch-cone apex and
+ *  `dir` points from the apex into the gear; `cone` is the pitch-cone half-angle (radians) and `m`
+ *  the module at the outer end (mm). Two such gears mesh when their apexes meet and the angle
+ *  between their `dir`s is the sum of their cone angles. */
+export interface MechGear {
+  body: string;
+  kind: "bevel";
+  z: number;
+  m: number;
+  apex: number[];
+  dir: number[];
+  cone: number;
+}
+
 export interface MechPart {
   bodies: MechBody[];
   /** connector id -> body id */
@@ -64,6 +78,8 @@ export interface MechPart {
   meshes: MechMesh[];
   seats: MechSeat[];
   journals: MechJournal[];
+  /** gears that mesh across parts (bevel gears); absent on parts without one */
+  gears?: MechGear[];
   /** a part a person turns by hand */
   input?: "crank";
   /** a part whose turning direction matters: `sense` is the way it should turn (part frame) */

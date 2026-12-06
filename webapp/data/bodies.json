@@ -78,20 +78,20 @@
   "BDS15": {
    "file": "/catalog/parts/BDS15_bevel_drive_shaft.stl",
    "mesh": null,
-   "sourceTriangles": 297,
+   "sourceTriangles": 1950,
    "removedTriangles": 0,
-   "junkTriangles": 1,
+   "junkTriangles": 0,
    "bodies": [
     {
      "id": "b0",
      "class": "main",
      "start": null,
-     "count": 297,
-     "volume": 2766.0,
+     "count": 1950,
+     "volume": 2721.5,
      "centroid": [
-      0.0,
-      0.146,
-      16.197
+      -0.041,
+      0.105,
+      16.195
      ],
      "bbox": [
       [
@@ -222,7 +222,7 @@
   "BG20D": {
    "file": "/catalog/parts/BG20D_bevel_gear.stl",
    "mesh": null,
-   "sourceTriangles": 11934,
+   "sourceTriangles": 13668,
    "removedTriangles": 0,
    "junkTriangles": 0,
    "bodies": [
@@ -230,12 +230,12 @@
      "id": "b0",
      "class": "main",
      "start": null,
-     "count": 11934,
-     "volume": 27553.5,
+     "count": 13668,
+     "volume": 27516.7,
      "centroid": [
       -0.0,
-      0.016,
-      19.67
+      0.011,
+      19.687
      ],
      "bbox": [
       [
@@ -1896,7 +1896,7 @@
   "PCP1": {
    "file": "/catalog/parts/PCP1_port_crank_plate_1row.stl",
    "mesh": null,
-   "sourceTriangles": 4624,
+   "sourceTriangles": 4708,
    "removedTriangles": 0,
    "junkTriangles": 0,
    "bodies": [
@@ -1904,12 +1904,12 @@
      "id": "b0",
      "class": "main",
      "start": null,
-     "count": 4624,
-     "volume": 22816.3,
+     "count": 4708,
+     "volume": 22816.4,
      "centroid": [
-      5.92,
-      -0.028,
-      -1.457
+      5.923,
+      -0.022,
+      -1.461
      ],
      "bbox": [
       [
@@ -1932,7 +1932,7 @@
   "PCP2": {
    "file": "/catalog/parts/PCP2_port_crank_plate_2row.stl",
    "mesh": null,
-   "sourceTriangles": 7788,
+   "sourceTriangles": 7858,
    "removedTriangles": 0,
    "junkTriangles": 0,
    "bodies": [
@@ -1940,12 +1940,12 @@
      "id": "b0",
      "class": "main",
      "start": null,
-     "count": 7788,
+     "count": 7858,
      "volume": 28377.3,
      "centroid": [
-      -0.013,
-      -0.024,
-      -0.881
+      -0.011,
+      -0.019,
+      -0.884
      ],
      "bbox": [
       [

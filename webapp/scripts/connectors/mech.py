@@ -23,6 +23,12 @@ Derived (nothing keyed to a part name except through mechanics.json):
 - seats on any other part: plain pin bores, round through-holes of radius 2.8 to 3.3 mm with no
   lip groove (CS5's cross hole, the planet sleeves' bores).
 - input / output / sense: from mechanics.json.
+- bevel gears (parts with `bevel` in mechanics.json: teeth, mate teeth, shaft angle, apex): one
+  `gears` entry on the main body. Axis: the gear's 5:1 socket. `dir` points from the pitch-cone
+  apex into the gear. `apex` (mechanics.json) is how far the apex lies from the socket's floor
+  end, into the gear; it is read off the official omnibox assembly, where all six gear axes meet
+  in one point. Pitch-cone angle from the tooth counts and shaft angle. Module from the outside
+  diameter: tip radius = m z / 2 + m cos(cone) (addendum one module).
 """
 import json
 import math
@@ -242,6 +248,23 @@ def tube_journal(mesh):
             "half": round(float(ext[k]) / 2, 3)}
 
 
+def bevel_gear(pid, conns, mesh, b):
+    """The gears entry of a bevel gear from its socket, its mesh and its mechanics.json `bevel`."""
+    floor = [c for c in conns if c["type"] == "shaft5" and c["gender"] == "female" and c.get("stop") == "floor"]
+    if len(floor) != 1:
+        raise SystemExit(f"mech.py: {pid}: a bevel gear needs exactly one 5:1 socket floor, found {len(floor)}")
+    d = unit(floor[0]["axis"])
+    apex = np.array(floor[0]["pos"], dtype=float) - d * float(b["apex"])
+    z, zm = int(b["teeth"]), int(b["mate"])
+    sigma = math.radians(float(b.get("shaftAngle", 90)))
+    cone = math.atan2(math.sin(sigma), zm / z + math.cos(sigma))
+    v = mesh.vertices - apex
+    r_tip = float(np.max(np.linalg.norm(v - np.outer(v @ d, d), axis=1)))
+    m = 2 * r_tip / (z + 2 * math.cos(cone))
+    gear = {"body": "main", "kind": "bevel", "z": z, "m": round(m, 4), "apex": r3(apex), "dir": r3(d), "cone": round(cone, 6)}
+    return gear, {"teeth": z, "mate": zm, "coneDeg": round(math.degrees(cone), 3), "tipRadius": round(r_tip, 3), "module": round(m, 4)}
+
+
 def pin_journals(conns):
     out = []
     for c in conns:
@@ -283,12 +306,17 @@ def main():
                     "seats": plain_bores(mesh), "journals": pin_journals(conns)}
             if h.get("journal"):
                 part["journals"].append(tube_journal(mesh))
+            if h.get("bevel"):
+                g, info = bevel_gear(pid, conns, mesh, h["bevel"])
+                part["gears"] = [g]
+                report[pid] = info
         for k in ("input", "output", "sense"):
             if k in h:
                 part[k] = h[k]
         parts[pid] = part
         tag = f"{len(part['bodies'])} bodies" + (f", {len(part['seats'])} seats" if part["seats"] else "") + \
-              (f", {len(part['journals'])} journals" if part["journals"] else "") + (f", {len(part['meshes'])} meshes" if part["meshes"] else "")
+              (f", {len(part['journals'])} journals" if part["journals"] else "") + (f", {len(part['meshes'])} meshes" if part["meshes"] else "") + \
+              (f", bevel gear z{part['gears'][0]['z']}" if part.get("gears") else "")
         print(f"  [{n}/{len(ids)}] {pid:8s} {tag}{'  ' + json.dumps(report[pid]) if pid in report else ''}", flush=True)
     if only:
         for pid in ids:

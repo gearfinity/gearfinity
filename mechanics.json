@@ -16,6 +16,8 @@
   "FP5CC": { "output": "fan", "sense": [0, 0, -1], "senseNote": "turning direction that blows, part frame: as the configurator turns it in cfg_fan_*-stage (direction -1 about the stage axis, prop frame z = stage axis)" },
   "PGSB62": { "journal": true },
   "PGSB64": { "journal": true },
-  "PGSB66": { "journal": true }
+  "PGSB66": { "journal": true },
+  "BG20D": { "bevel": { "teeth": 20, "mate": 15, "shaftAngle": 90, "apex": 13.88 }, "bevelNote": "omnibox 20:15 bevel pair. apex = mm from the 5:1 socket's floor end into the gear to the pitch-cone apex: where the six gear axes of the official omnibox assembly meet (omnibox_v2_cranks, within 0.02 mm). The gear sits 0.72 mm inside its modelled pitch position there (omnibox v2 phase 2); this keeps the assembly's position" },
+  "BG15D": { "bevel": { "teeth": 15, "mate": 20, "shaftAngle": 90, "apex": 18.63 }, "bevelNote": "as BG20D" }
  }
 }

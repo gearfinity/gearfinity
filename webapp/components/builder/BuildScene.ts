@@ -1,12 +1,11 @@
 // The three.js scene of the build tool: meshes, markers, picking, camera.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { acceleratedRaycast, MeshBVH } from "three-mesh-bvh";
+import { acceleratedRaycast } from "three-mesh-bvh";
 import type { Placed } from "@/lib/build3d";
 import { poseAt, type RunPlan, type RunStep } from "@/lib/kin";
 import type { MechPart } from "@/lib/mech";
-import { soupToGeometry } from "@/lib/stl";
-import type { Loaded } from "./geometry";
+import { displayGeometry, type Loaded } from "./geometry";
 
 export const MARKER_COLOR: Record<string, number> = {
   shaft5: 0xffb020,
@@ -28,11 +27,17 @@ const REVEAL_OPACITY = 0.4;
 /** hover tint: warm, so it reads on the grey and the blue parts and never looks like selection (blue) or a collision (red) */
 const HOVER_EMISSIVE = 0xffb84d;
 const SELECT_EMISSIVE = 0x1f4fd8;
+/** the add preview's glow: warm, so a few small pins read against a see-through build */
+const ADD_GLOW = 0xffd27a;
+const ADD_GLOW_REST = 0.18;
+const ADD_GLOW_FLASH = 0.6;
+const ADD_GLOW_MS = 900;
 
 /** Pooled see-through meshes that share cached geometry and are never picked. */
 class Overlay {
   group = new THREE.Group();
   private pool: THREE.Mesh[] = [];
+  /** opacity 1 draws the meshes solid (opaque pass, writing depth) */
   constructor(private opacity: number, private emissive: number, private emissiveIntensity: number, renderOrder: number) {
     this.group.renderOrder = renderOrder;
   }
@@ -41,9 +46,9 @@ class Overlay {
       const m = new THREE.Mesh(
         undefined,
         new THREE.MeshStandardMaterial({
-          transparent: true,
+          transparent: this.opacity < 1,
           opacity: this.opacity,
-          depthWrite: false,
+          depthWrite: this.opacity >= 1,
           roughness: 0.55,
           metalness: 0.05,
           emissive: this.emissive,
@@ -86,10 +91,7 @@ function bodyGeometry(l: Loaded, id: string, start: number, count: number): THRE
   if (!m) bodyGeoCache.set(l, (m = new Map()));
   let g = m.get(id);
   if (!g) {
-    g = soupToGeometry({ positions: l.soup.positions.slice(start * 9, (start + count) * 9) });
-    (g as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(g);
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
+    g = displayGeometry(l.soup.positions.slice(start * 9, (start + count) * 9));
     m.set(id, g);
   }
   return g;
@@ -133,13 +135,19 @@ export class BuildScene {
   /** the ghost of what a click would place; child of root, never raycast */
   private preview = new Overlay(PREVIEW_OPACITY, SELECT_EMISSIVE, 0.25, 2);
   previewRoot = this.preview.group;
+  /** what an Add pins / Add drive shaft button would add, solid in its own colours, while the
+   *  pointer (or keyboard focus) is on the button; child of root, never raycast */
+  private adds = new Overlay(1, ADD_GLOW, ADD_GLOW_REST, 0);
+  /** when the add preview appeared: it flashes warm, then keeps a faint glow (its colour stays its own) */
+  private addsT0 = 0;
   /** hidden parts shown see-through while hovered */
   private reveal = new Overlay(REVEAL_OPACITY, HOVER_EMISSIVE, 0.22, 1);
   private ring: THREE.Mesh;
   private active: number | null = null;
   meshes = new Map<number, THREE.Mesh>();
   markers: Marker[] = [];
-  grid = new THREE.GridHelper(400, 40, 0x3a3f4b, 0x262a33);
+  /** faint: it places the build, it should not compete with it */
+  grid = new THREE.GridHelper(400, 40, 0x2b2f38, 0x1d2027);
   private raycaster = new THREE.Raycaster();
   private dirty = true;
   private raf = 0;
@@ -152,6 +160,10 @@ export class BuildScene {
 
   constructor(private el: HTMLDivElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    // as the configurator's R3F canvas renders: filmic tone mapping into sRGB, so highlights roll off
+    // instead of clipping to white
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x15171c);
     el.appendChild(this.renderer.domElement);
@@ -162,6 +174,7 @@ export class BuildScene {
     this.root.add(this.markerRoot);
     this.root.add(this.previewRoot);
     this.root.add(this.reveal.group);
+    this.root.add(this.adds.group);
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(1, 1.35, 40),
       new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, side: THREE.DoubleSide }),
@@ -193,6 +206,7 @@ export class BuildScene {
       this.controls.update();
       const playing = !!this.run?.playing;
       if (playing) this.tickRun(dt);
+      if (this.glowAdds()) this.dirty = true;
       if (this.dirty) {
         this.dirty = false;
         if (this.ring.visible) {
@@ -310,6 +324,29 @@ export class BuildScene {
 
   previewMeshes() {
     return this.preview.meshes();
+  }
+
+  /** The parts an Add button would add, drawn solid at their final places, or null to clear. */
+  setAddPreview(items: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; color: string }[] | null) {
+    const was = this.adds.meshes().length > 0;
+    this.adds.set(items ?? []);
+    if (!was && items?.length) this.addsT0 = performance.now();
+    this.glowAdds();
+    this.dirty = true;
+  }
+
+  /** the add preview's flash, easing to its resting glow; true while it is still changing */
+  private glowAdds(): boolean {
+    const list = this.adds.meshes();
+    if (!list.length) return false;
+    const t = (performance.now() - this.addsT0) / ADD_GLOW_MS;
+    const k = t < 1 ? ADD_GLOW_REST + (ADD_GLOW_FLASH - ADD_GLOW_REST) * (1 - t) : ADD_GLOW_REST;
+    for (const m of list) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = k;
+    return t < 1;
+  }
+
+  addPreviewMeshes() {
+    return this.adds.meshes();
   }
 
   revealMeshes() {
@@ -560,6 +597,11 @@ export class BuildScene {
     this.run.rpm = rpm;
     this.run.dir = dir;
     this.applyRun();
+  }
+
+  /** the speed the animation turns the input at now (rpm) and its direction; null when not running */
+  runSpeed(): { rpm: number; dir: number } | null {
+    return this.run ? { rpm: this.run.rpm, dir: this.run.dir } : null;
   }
 
   /** the input's angle, radians (signed by direction) */

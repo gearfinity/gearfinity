@@ -4,6 +4,7 @@ import type { Placed } from "@/lib/build3d";
 import type { BuildDoc } from "@/lib/doc";
 import { nested, type BuildTree } from "@/lib/tree";
 import type { BuildScene, Look } from "./BuildScene";
+import type { RunEnds } from "./RunBar";
 import type { Adjust, Pending } from "./types";
 
 export interface TestHookContext {
@@ -28,6 +29,10 @@ export interface TestHookContext {
   hoverMarker: number | null;
   hover: number[];
   previewRef: { current: { partId: string; m: number[] }[] | null };
+  /** what an Add pins / Add drive shaft button would add while it is hovered or focused; drawn: how many are on screen */
+  addPreviewRef: { current: { kind: "pins" | "shaft"; parts: { partId: string; custom: number | null; m: number[] }[]; drawn: number } | null };
+  /** show the add preview as hovering that button would (where the button shows), or null to end it */
+  previewAdd: (kind: "pins" | "shaft" | null) => void;
   hoverAt: (x: number, y: number) => void;
   expandAll: () => void;
   collapseAll: () => void;
@@ -50,7 +55,7 @@ export interface TestHookContext {
   run: RunHook;
   /** library entry `item` offered on library entry `target` placed alone (lib/build3d interfaceReport) */
   interfaceSweep: (target: string, item: string) => Promise<unknown>;
-  runState: { active: boolean; playing: boolean; ok: boolean; error: string | null; rpm: number; reversed: boolean };
+  runState: { active: boolean; playing: boolean; ok: boolean; error: string | null; rpm: number; reversed: boolean; maxRpm: number; ends: RunEnds | null };
 }
 
 export interface RunHookOpts {
@@ -64,10 +69,13 @@ export interface RunHook {
   start: (opts?: RunHookOpts) => void;
   pause: () => void;
   stop: () => void;
-  set: (o: { rpm?: number; reversed?: boolean; input?: { uid: number; body?: string } }) => void;
+  set: (o: { rpm?: number; max?: number; reversed?: boolean; input?: { uid: number; body?: string } }) => void;
   step: (theta: number) => void;
   pose: () => { uid: number; body: string; m: number[] }[];
   theta: () => number;
+  /** the speed the scene animates at (what the slider sets), and moving the run on by `seconds` exactly as frames do */
+  speed: () => { rpm: number; dir: number } | null;
+  advance: (seconds: number) => number;
   frameMs: () => number | null;
   frameStats: () => unknown;
   residual: () => { maxDiff: number; extras: number };
@@ -102,6 +110,7 @@ export function makeTestHook(c: TestHookContext) {
       vetted: c.pending ? !!c.pending.vetted : null,
       hoverMarker: c.hoverMarker,
       preview: c.previewRef.current,
+      addPreview: c.addPreviewRef.current,
       hover: c.hover,
       tree: nested(c.tree),
       open: [...c.open],
@@ -127,11 +136,18 @@ export function makeTestHook(c: TestHookContext) {
       Object.fromEntries(
         [...(sc()?.meshes ?? new Map<number, THREE.Mesh>()).entries()].map(([u, m]) => {
           const mat = m.material as THREE.MeshStandardMaterial;
-          return [u, { visible: m.visible, opacity: mat.opacity, emissive: mat.emissive.getHexString(), glow: mat.emissiveIntensity, color: mat.color.getHexString(), partColor: String(m.userData.color ?? "") }];
+          return [u, { visible: m.visible, look: String(m.userData.look ?? "solid"), opacity: mat.opacity, emissive: mat.emissive.getHexString(), glow: mat.emissiveIntensity, color: mat.color.getHexString(), partColor: String(m.userData.color ?? "") }];
         }),
       ),
     /** the ghost of what a click would place */
     previewMeshes: () => (sc()?.previewMeshes() ?? []).map((m) => ({ visible: m.visible, opacity: (m.material as THREE.MeshStandardMaterial).opacity })),
+    /** the solid copies of what an Add button would add */
+    addPreviewMeshes: () =>
+      (sc()?.addPreviewMeshes() ?? []).map((m) => {
+        const mat = m.material as THREE.MeshStandardMaterial;
+        return { visible: m.visible, opacity: mat.opacity, transparent: mat.transparent, color: mat.color.getHexString(), glow: mat.emissiveIntensity, m: m.matrix.elements.map((e) => Math.round(e * 1000) / 1000) };
+      }),
+    previewAdd: c.previewAdd,
     /** hidden parts drawn see-through because they are hovered */
     revealMeshes: () => (sc()?.revealMeshes() ?? []).map((m) => ({ visible: m.visible, opacity: (m.material as THREE.MeshStandardMaterial).opacity })),
     hoverAt: c.hoverAt,

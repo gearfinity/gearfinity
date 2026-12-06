@@ -1,11 +1,14 @@
 // Part geometry for the build tool: STL loading, caching, and custom-length shafts.
 import * as THREE from "three";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { MeshBVH } from "three-mesh-bvh";
 import { stretchShaftDefs, type ConnectorDef, type CustomShaft } from "@/lib/build3d";
 import { makeSolid, type Solid } from "@/lib/collide";
 import { SHAFT_TEMPLATES, stretchShaft, zRange } from "@/lib/shaft";
 import { readStl, soupToGeometry, type Soup } from "@/lib/stl";
 
 export interface Loaded {
+  /** what is drawn (and picked): smooth normals across shallow edges, see displayGeometry */
   geometry: THREE.BufferGeometry;
   solid: Solid;
   soup: Soup;
@@ -24,11 +27,25 @@ export function loadSoup(url: string): Promise<Soup> {
   return p;
 }
 
+/** edges sharper than this stay sharp in the drawn mesh; shallower ones are smoothed */
+export const CREASE_ANGLE = (30 * Math.PI) / 180;
+
+/** A triangle soup as it is drawn: the same triangles, with each vertex normal averaged over the
+ *  faces that meet there within CREASE_ANGLE (a cylinder reads round, a box keeps its edges), as the
+ *  configurator's GLBs are. Picked through its own BVH. For display only: collisions and hole
+ *  finding read the raw soup and the flat-normal solid (finish). */
+export function displayGeometry(positions: Float32Array): THREE.BufferGeometry {
+  const g = toCreasedNormals(soupToGeometry({ positions: positions.slice() }), CREASE_ANGLE);
+  (g as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(g);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
 export function finish(soup: Soup): Loaded {
-  const geometry = soupToGeometry({ positions: soup.positions.slice() });
-  const solid = makeSolid(geometry);
-  geometry.computeBoundingSphere();
-  return { geometry, solid, soup };
+  const raw = soupToGeometry({ positions: soup.positions.slice() });
+  const solid = makeSolid(raw);
+  return { geometry: displayGeometry(soup.positions), solid, soup };
 }
 
 export function shaftTemplate(c: CustomShaft) {

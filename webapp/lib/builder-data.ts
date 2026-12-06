@@ -104,3 +104,16 @@ export function knownPartIds(): Set<string> {
   known = out;
   return out;
 }
+
+/** The build tool's library module for each configurator variant of a module: the official module
+ *  entry built from that variant's scene (assemblies.json `source`), so "Open in builder" can name
+ *  it. Variants with no builder entry are left out. */
+export function builderModulesFor(moduleId: string, variants: string[]): Record<string, string> {
+  const lib = load<{ assemblies: { id: string; tier: string; source?: string }[] }>("assemblies.json").assemblies;
+  const out: Record<string, string> = {};
+  for (const v of variants) {
+    const e = lib.find((x) => x.tier === "module" && x.source === `cfg_${moduleId}_${v}.json`);
+    if (e) out[v] = e.id;
+  }
+  return out;
+}

@@ -21,7 +21,9 @@
     "PL71": "blue", "PL69": "blue", "PL67": "blue", "PS54": "blue", "PS56": "blue", "PS58": "blue",
     "PGC5M": "blue", "PGC5MT": "blue", "PGC5O": "blue", "PGC5OT": "blue",
     "CP": "grey", "CSS": "grey", "FC": "grey", "FF": "grey", "GC1": "grey", "GC2": "grey", "GC3": "grey",
-    "HP1": "grey", "HP2": "grey", "HP3": "grey", "PCB5": "grey", "PCT5": "grey", "PGSB62": "grey", "PSC": "grey"
+    "HP1": "grey", "HP2": "grey", "HP3": "grey", "PCB5": "grey", "PCT5": "grey", "PGSB62": "grey", "PSC": "grey",
+    "BG20D": "blue", "BG15D": "blue", "BDS15": "blue", "BDS15C": "blue",
+    "BCF": "grey", "BGS15": "grey", "BSP15": "grey", "BSS20": "grey", "PCP2": "grey", "PCP1": "grey", "HPB3": "grey"
   },
 
   "submodules": {

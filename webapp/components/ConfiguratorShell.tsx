@@ -69,8 +69,11 @@ export default function ConfiguratorShell({
   moduleId,
   parts = {},
   preview = false,
+  builderModules = {},
 }: {
   moduleId: string;
+  /** the build tool's library module for each variant that has one (lib/builder-data builderModulesFor) */
+  builderModules?: Record<string, string>;
   parts?: Record<string, PartInfo>;
   /** unlisted preview module: no print bundle yet, and say so */
   preview?: boolean;
@@ -443,6 +446,24 @@ export default function ConfiguratorShell({
             {copied ? "✓ copied" : "🔗 share"}
           </button>
         </div>
+        {!preview && builderModules[variant] && (
+          <>
+            <a
+              href={`/assemble?module=${encodeURIComponent(builderModules[variant])}`}
+              className="btn mt-2 block w-full text-center"
+              title="open this module in the build tool as a build you can change"
+              data-testid="open-in-builder"
+              data-module={builderModules[variant]}
+            >
+              Open in builder
+            </a>
+            {(Object.keys(swaps).length > 0 || fits.some((f, i) => f !== defaultFit(v.stages[i] ?? "middle"))) && (
+              <p className="mt-1 text-[0.7rem] leading-snug text-zinc-500" data-testid="open-in-builder-note">
+                Opens the standard {variant} build: part swaps and fits are not carried over yet.
+              </p>
+            )}
+          </>
+        )}
         {!preview && (
           <p className="mt-1.5 text-[0.7rem] leading-snug text-zinc-500">
             Zip of every STL for the recommended {variant} build, already in
