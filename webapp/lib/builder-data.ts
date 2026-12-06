@@ -25,9 +25,8 @@ function load<T>(name: string): T {
 
 const round = (a: number[]) => a.map((n) => Math.round(n * 1000) / 1000);
 
-/** A tray part with its build mesh: the file the builder shows and collides (print supports
- *  removed, data/bodies.json), or null when that is the print file itself. */
-export type TrayPartWithMesh = TrayPart & { mesh?: string | null };
+/** kept for callers written before TrayPart carried `mesh` */
+export type TrayPartWithMesh = TrayPart;
 
 export interface BuilderProps {
   parts: Record<string, TrayPartWithMesh>;

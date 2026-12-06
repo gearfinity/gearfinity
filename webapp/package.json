@@ -5,7 +5,7 @@
   "scripts": {
     "sync-data": "node scripts/sync-data.mjs",
     "predev": "node scripts/sync-data.mjs",
-    "prebuild": "node scripts/sync-data.mjs && node scripts/assert-env.mjs && prisma generate && node scripts/db-deploy.mjs",
+    "prebuild": "node scripts/sync-data.mjs && node scripts/assert-meshes.mjs && node scripts/assert-env.mjs && prisma generate && node scripts/db-deploy.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

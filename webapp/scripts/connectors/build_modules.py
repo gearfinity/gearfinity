@@ -211,7 +211,7 @@ def align_gear_phase(parts, axes):
 
     import detect
 
-    stls = detect.stl_files()
+    stls = detect.mesh_files()
     notes = []
     for core in [p for p in parts if p["standin"]]:
         if core["stage"] >= len(axes):
@@ -290,7 +290,7 @@ def spin_sets(parts, axes):
 
     if any(p["standin"] for p in parts):
         return {}
-    stls = detect.stl_files()
+    stls = detect.mesh_files()
     out = {}
     for p in parts:
         if p["role"] != "static" and p["stage"] < len(axes):

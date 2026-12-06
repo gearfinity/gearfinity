@@ -323,11 +323,22 @@ function matePair(a: WorldConn, b: WorldConn, types: Record<string, ConnectorTyp
   return male.pos.distanceTo(seat) <= (tip ? TIP_TOL : POS_TOL) ? { a: male, b: female } : null;
 }
 
-/** Find every pair of connectors that sit on each other, wherever the parts came from. */
-export function findMates(placed: Placed[], types: Record<string, ConnectorType>): { pairs: MatePair[]; used: Set<string> } {
+/** A shaft running through a socket end without being seated on it (it is seated further on). */
+export interface ThroughPair {
+  shaft: WorldConn;
+  socket: WorldConn;
+}
+
+/** Find every pair of connectors that sit on each other, wherever the parts came from.
+ *  `through` lists the socket ends a shaft runs through (they are taken, see below). */
+export function findMates(
+  placed: Placed[],
+  types: Record<string, ConnectorType>,
+): { pairs: MatePair[]; used: Set<string>; through: ThroughPair[] } {
   const all = placed.map((p) => worldConnectors(p));
   const pairs: MatePair[] = [];
   const used = new Set<string>();
+  const through: ThroughPair[] = [];
   for (let i = 0; i < all.length; i++) {
     for (let j = i + 1; j < all.length; j++) {
       for (const a of all[i]) {
@@ -356,13 +367,14 @@ export function findMates(placed: Placed[], types: Record<string, ConnectorType>
           const radial = Math.sqrt(Math.max(0, v.lengthSq() - along * along));
           if (radial < 0.6 && along > -0.6 && along < (m.def.length ?? 0) + 0.6) {
             used.add(connKey(f.owner, f.def.id));
+            through.push({ shaft: m, socket: f });
             break;
           }
         }
       }
     }
   }
-  return { pairs, used };
+  return { pairs, used, through };
 }
 
 /** Mates between two sets of parts only (not within either). Same pair rules as findMates;

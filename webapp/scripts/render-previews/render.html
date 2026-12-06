@@ -14,7 +14,7 @@ function lights(scene) {
   const b = new THREE.DirectionalLight(0xffffff, 0.5); b.position.set(-1, 0.4, -1); scene.add(b);
   const c = new THREE.DirectionalLight(0xffffff, 0.7); c.position.set(0.2, -1, -0.3); scene.add(c);
 }
-function frame(scene, obj, dir, pad) {
+function frame(scene, obj, dir, pad, mime = "image/webp") {
   const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 10000);
   const box = new THREE.Box3().setFromObject(obj);
   const c = box.getCenter(new THREE.Vector3());
@@ -26,7 +26,7 @@ function frame(scene, obj, dir, pad) {
   cam.near = dist / 100; cam.far = dist * 100; cam.updateProjectionMatrix();
   cam.lookAt(0, 0, 0);
   renderer.render(scene, cam);
-  return renderer.domElement.toDataURL("image/webp", 0.85);
+  return renderer.domElement.toDataURL(mime, 0.85);
 }
 window.renderPart = async (url, color) => {
   const g = new STLLoader().parse(await (await fetch(url)).arrayBuffer());
@@ -67,6 +67,51 @@ window.renderGroup = async (items, colors, pad = 0.66) => {
   holder.rotation.x = -Math.PI / 2; holder.updateMatrixWorld(true);
   const wrap = new THREE.Group(); wrap.add(holder); scene.add(wrap);
   return frame(scene, wrap, new THREE.Vector3(0.55, 0.45, 0.7), pad);
+};
+// Contact sheet of a part's bodies (data from scripts/connectors/bodies.py): supports red, the
+// main body see-through so supports inside cavities and windows show, moving bodies in greens.
+// Two views (from above and from below); returns one PNG with a caption.
+window.renderBodies = async (url, map, caption) => {
+  const src = new STLLoader().parse(await (await fetch(url)).arrayBuffer());
+  const pos = src.getAttribute("position").array;
+  const owner = new Int32Array(pos.length / 9);
+  let f = 0;
+  for (const [b, n] of map.runs) for (let k = 0; k < n; k++) owner[f++] = b;
+  const holder = new THREE.Group();
+  const moving = ["#2fa36b", "#7ccf5a", "#1f7a8c", "#b5d334", "#3cc4a0", "#5b8c2a"];
+  let mi = 0;
+  map.bodies.forEach((body, bi) => {
+    const tris = [];
+    for (let t = 0; t < owner.length; t++) if (owner[t] === bi) tris.push(t);
+    if (!tris.length) return;
+    const arr = new Float32Array(tris.length * 9);
+    tris.forEach((t, i) => arr.set(pos.subarray(t * 9, t * 9 + 9), i * 9));
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(arr, 3)); g.computeVertexNormals();
+    const cls = body.class;
+    const mat = cls === "support" ? new THREE.MeshStandardMaterial({ color: "#e0262b", roughness: 0.5, emissive: "#5a0000" })
+      : cls === "main" ? new THREE.MeshStandardMaterial({ color: "#7f8cff", roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ color: moving[mi++ % moving.length], roughness: 0.55 });
+    const m = new THREE.Mesh(g, mat); m.renderOrder = cls === "main" ? 1 : 0; holder.add(m);
+  });
+  holder.rotation.x = -Math.PI / 2; holder.updateMatrixWorld(true);
+  const shots = [];
+  for (const dir of [new THREE.Vector3(0.55, 0.62, 0.7), new THREE.Vector3(-0.6, -0.55, -0.65)]) {
+    const scene = new THREE.Scene(); lights(scene);
+    const wrap = new THREE.Group(); wrap.add(holder); scene.add(wrap);
+    renderer.setClearColor(0xffffff, 1);
+    shots.push(frame(scene, wrap, dir, 1.12, "image/png"));
+    wrap.position.set(0, 0, 0);
+  }
+  renderer.setClearColor(0x000000, 0);
+  const c = document.createElement("canvas"); c.width = 2 * W; c.height = H + 70;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 2; i++) {
+    const img = new Image(); img.src = shots[i]; await img.decode(); x.drawImage(img, i * W, 70);
+  }
+  x.fillStyle = "#111"; x.font = "bold 26px sans-serif"; x.fillText(caption[0], 16, 32);
+  x.font = "18px sans-serif"; x.fillText(caption[1], 16, 58);
+  x.fillStyle = "#666"; x.fillText("from above", W - 120, 92); x.fillText("from below", 2 * W - 120, 92);
+  return c.toDataURL("image/png");
 };
 window.ready = true;
 </script></body></html>

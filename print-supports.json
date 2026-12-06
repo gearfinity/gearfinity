@@ -1,0 +1,328 @@
+{
+ "version": 1,
+ "about": "Reviewed print-support decisions for scripts/connectors/bodies.py. Every part the STL splits into more than one body needs an entry. `at` is a body centroid (mm, part STL frame, matched within 1.0 mm); `is` is support, keep or moving; an entry overrides the rule, and `expect` must match.",
+ "parts": {
+  "CH1": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 0
+   }
+  },
+  "CH2": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 0
+   }
+  },
+  "HG": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 1
+   },
+   "bodies": [
+    {
+     "at": [
+      0.0,
+      4.0,
+      -7.0
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "HPB1": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 5
+   },
+   "bodies": [
+    {
+     "at": [
+      59.5,
+      103.0,
+      6.8
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      3.5,
+      43.9,
+      4.6
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      115.5,
+      43.9,
+      4.6
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      110.5,
+      88.3,
+      4.6
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      8.5,
+      88.3,
+      4.6
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "HPB2": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 1
+   },
+   "bodies": [
+    {
+     "at": [
+      59.5,
+      102.1,
+      7.9
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "PGC5M": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 8
+   },
+   "bodies": [
+    {
+     "at": [
+      50.5,
+      2.7,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      2.7,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      98.3,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      94.9,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      98.3,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      6.1,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      6.1,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      94.9,
+      7.5
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "PGC5MT": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 8
+   },
+   "bodies": [
+    {
+     "at": [
+      50.5,
+      2.7,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      2.7,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      98.3,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      94.9,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      98.3,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      6.1,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      6.1,
+      50.5,
+      7.5
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      94.9,
+      7.5
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "PGC5O": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 4
+   },
+   "bodies": [
+    {
+     "at": [
+      13.5,
+      59.3,
+      13.4
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      59.3,
+      13.5,
+      13.4
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      59.3,
+      105.1,
+      13.4
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      105.1,
+      59.3,
+      13.4
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "PGC5OT": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 4
+   },
+   "bodies": [
+    {
+     "at": [
+      96.3,
+      50.5,
+      1.7
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      4.7,
+      1.7
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      50.5,
+      96.3,
+      1.7
+     ],
+     "is": "support"
+    },
+    {
+     "at": [
+      4.7,
+      50.5,
+      1.7
+     ],
+     "is": "support"
+    }
+   ]
+  },
+  "RB-2": {
+   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "expect": {
+    "support": 0
+   }
+  }
+ }
+}

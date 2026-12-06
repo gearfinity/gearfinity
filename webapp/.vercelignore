@@ -4,6 +4,7 @@
 # gitignored locally.
 node_modules
 .next
+.next-*
 .vercel
 .env.local
 scripts/connectors/.cache

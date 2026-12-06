@@ -57,7 +57,9 @@ for (const { from, to, ext, lower, only } of jobs) {
 }
 
 mkdirSync(data, { recursive: true });
-for (const f of ["modules.config.json", "parts.csv", "interfaces.json", "plates.json"]) {
+// print-supports.json (reviewed supports, scripts/connectors/bodies.py) and mechanics.json (hand data
+// for scripts/connectors/mech.py) travel too, so the pipeline also runs from a webapp-only upload.
+for (const f of ["modules.config.json", "parts.csv", "interfaces.json", "plates.json", "print-supports.json", "mechanics.json"]) {
   // On Vercel's remote builder only webapp/ is uploaded - the repo root is
   // absent, but the synced files travel with the upload. Skip, don't fail.
   if (existsSync(join(repo, f))) {

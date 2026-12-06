@@ -15,6 +15,9 @@ export interface TrayPart {
   name: string;
   group: string;
   file: string | null;
+  /** the build mesh the builder shows and collides (print supports removed, data/bodies.json);
+   *  null when that is the print file itself. Downloads always use `file`. */
+  mesh?: string | null;
   color: string;
   /** part frame bounds [min, max], mm */
   bbox: number[][];

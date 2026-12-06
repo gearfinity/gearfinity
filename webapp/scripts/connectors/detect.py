@@ -51,7 +51,9 @@ STL_DIR = os.path.join(WEBAPP, "public", "catalog", "parts")
 OUT = os.path.join(WEBAPP, "data", "connectors.json")
 HAND = os.path.join(WEBAPP, "data", "interfaces.json")
 CACHE_DIR = os.path.join(HERE, ".cache")
-VERSION = 13  # bump to drop cached per-part results
+BUILD_DIR = os.path.join(WEBAPP, "public", "catalog", "build")
+BODIES = os.path.join(WEBAPP, "data", "bodies.json")
+VERSION = 14  # bump to drop cached per-part results
 
 # ---- design kit dimensions (gearfinity_b3d.py, measured 4 Dec 2026) ----
 SHAFT_PROFILE = [(-5.019, -4), (5.019, -4), (5.615, -1.725), (0.289, 7.5), (-0.289, 7.5), (-5.615, -1.725)]
@@ -662,11 +664,81 @@ def mark_free_bodies(mesh, conns):
             c["method"] += "; on a separate body that turns inside the part"
 
 
+def find_connectors(mesh):
+    sl = Slicer(mesh)
+    pins = pin_connectors(mesh, sl)
+    if pins:
+        return pins
+    conns = []
+    for axis in range(3):
+        lo, hi = float(mesh.bounds[0][axis]), float(mesh.bounds[1][axis])
+        conns += shaft_connectors(sl, axis, lo, hi)
+        conns += pin_socket_connectors(sl, mesh, axis, lo, hi)
+    conns += pattern_connectors(conns)
+    mark_free_bodies(mesh, conns)
+    return conns
+
+
+def same_order(conns, ref):
+    """conns reordered to follow the matching connectors of ref (same type, gender, stop, spot
+    and axis); the rest after them in their own order. Pattern members are renumbered."""
+    def same(a, b):
+        return (a["type"] == b["type"] and a["gender"] == b["gender"] and a.get("stop") == b.get("stop")
+                and np.linalg.norm(np.asarray(a["pos"], float) - np.asarray(b["pos"], float)) < 0.05
+                and float(np.dot(a["axis"], b["axis"])) > 0.999)
+
+    order, taken = [], set()
+    for r in ref:
+        for i, c in enumerate(conns):
+            if i not in taken and same(c, r):
+                order.append(i)
+                taken.add(i)
+                break
+    order += [i for i in range(len(conns)) if i not in taken]
+    new_of = {old: new for new, old in enumerate(order)}
+    out = []
+    for i in order:
+        c = dict(conns[i])
+        if "members" in c:
+            pairs = sorted(zip((new_of[m] for m in c["members"]), range(len(c["members"]))))
+            if "points" in c and len(c["points"]) == len(c["members"]):
+                c["points"] = np.asarray(c["points"])[[k for _, k in pairs]]
+            c["members"] = [m for m, _ in pairs]
+        out.append(c)
+    return out
+
+
+def bodies_data():
+    """data/bodies.json (written by bodies.py), or {} when it has not been run."""
+    if not os.path.exists(BODIES):
+        return {}
+    return json.load(open(BODIES)).get("parts", {})
+
+
+def build_mesh_path(pid, bodies=None):
+    """The build mesh (supports removed) of a part, or None when the print file is the mesh."""
+    b = (bodies if bodies is not None else bodies_data()).get(pid)
+    if not b or not b.get("mesh"):
+        return None
+    p = os.path.join(WEBAPP, "public", b["mesh"].lstrip("/"))
+    return p if os.path.exists(p) else None
+
+
+def support_boxes(pid, bodies=None):
+    b = (bodies if bodies is not None else bodies_data()).get(pid) or {}
+    return [x["bbox"] for x in b.get("bodies", []) if x["class"] == "support"]
+
+
 def detect_part(path):
     pid = os.path.basename(path).split("_")[0]
+    bodies = bodies_data()
+    build = build_mesh_path(pid, bodies)
     st = os.stat(path)
     cache = os.path.join(CACHE_DIR, f"{os.path.basename(path)}.json")
     sig = [VERSION, st.st_size, int(st.st_mtime)]
+    if build:
+        bst = os.stat(build)
+        sig += [bst.st_size, int(bst.st_mtime)]
     if os.path.exists(cache):
         try:
             c = json.load(open(cache))
@@ -675,20 +747,16 @@ def detect_part(path):
         except Exception:
             pass
     t0 = time.time()
-    mesh = trimesh.load(path)
-    sl = Slicer(mesh)
-    conns = []
+    # detection runs on the build mesh (supports removed) when there is one: a support can
+    # block a socket's open end or fill a cavity, and the build tool shows and collides the
+    # build mesh. `file` stays the print STL (what a user downloads and prints).
+    mesh = trimesh.load(build or path)
+    conns = find_connectors(mesh)
+    if build:
+        # keep the connector ids the print file gives (section loops come in another order
+        # once the supports are gone, which would renumber the same connectors)
+        conns = same_order(conns, find_connectors(trimesh.load(path)))
     notes = []
-    pins = pin_connectors(mesh, sl)
-    if pins:
-        conns = pins
-    else:
-        for axis in range(3):
-            lo, hi = float(mesh.bounds[0][axis]), float(mesh.bounds[1][axis])
-            conns += shaft_connectors(sl, axis, lo, hi)
-            conns += pin_socket_connectors(sl, mesh, axis, lo, hi)
-        conns += pattern_connectors(conns)
-        mark_free_bodies(mesh, conns)
     if not mesh.is_watertight:
         notes.append("mesh is not watertight; sections may miss loops")
     part = {
@@ -699,6 +767,17 @@ def detect_part(path):
         "connectors": [],
         "notes": notes,
     }
+    if build:
+        part["mesh"] = f"/catalog/build/{os.path.basename(build)}"
+        # a connector inside a removed support would mean the support was functional
+        for box in support_boxes(pid, bodies):
+            lo, hi = np.array(box[0]) - 0.05, np.array(box[1]) + 0.05
+            for c in conns:
+                pts = [np.asarray(c["pos"], dtype=float)] + [np.asarray(q, dtype=float) for q in c.get("points", [])]
+                for q in pts:
+                    if np.all(q >= lo) and np.all(q <= hi):
+                        raise SystemExit(f"detect.py: {pid}: connector {c['type']} at {np.round(q, 3).tolist()} lies inside "
+                                         f"a removed print support {box}; review print-supports.json")
     for i, c in enumerate(conns):
         o = {"id": f"c{i}"}
         for k, v in c.items():
@@ -723,6 +802,16 @@ def stl_files():
     out = {}
     for f in sorted(glob.glob(os.path.join(STL_DIR, "*.stl")), key=lambda p: (len(os.path.basename(p)), p)):
         out.setdefault(os.path.basename(f).split("_")[0], f)
+    return out
+
+
+def mesh_files():
+    """id -> the mesh the build tool shows: the build mesh (supports removed) when there is
+    one, else the print STL. Same part frame either way."""
+    bodies = bodies_data()
+    out = {}
+    for pid, f in stl_files().items():
+        out[pid] = build_mesh_path(pid, bodies) or f
     return out
 
 

@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "about": "Hand data for scripts/connectors/mech.py (data/mech.json, the build tool's Run). Everything else about how a part moves is derived from the meshes and connectors. Keys are part ids, or a family (letters before the first digit) under `families`. A part entry overrides its family.",
+ "families": {
+  "CH": { "input": "crank" },
+  "CA": { "input": "crank" },
+  "CS": { "input": "crank" },
+  "CSP": { "input": "crank" }
+ },
+ "parts": {
+  "PGC5M": { "teeth": { "sun": 14, "planet": 22, "ring": 58 } },
+  "PGC5MT": { "teeth": { "sun": 14, "planet": 22, "ring": 58 } },
+  "PGC5O": { "teeth": { "sun": 14, "planet": 22, "ring": 58 } },
+  "PGC5OT": { "teeth": { "sun": 14, "planet": 22, "ring": 58 } },
+  "FP5C": { "output": "fan", "sense": [0, 0, 1], "senseNote": "turning direction that blows, part frame: the opposite of FP5CC (same frame, mirrored blades)" },
+  "FP5CC": { "output": "fan", "sense": [0, 0, -1], "senseNote": "turning direction that blows, part frame: as the configurator turns it in cfg_fan_*-stage (direction -1 about the stage axis, prop frame z = stage axis)" },
+  "PGSB62": { "journal": true },
+  "PGSB64": { "journal": true },
+  "PGSB66": { "journal": true }
+ }
+}

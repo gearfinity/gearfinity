@@ -28,6 +28,7 @@ from scene_frames import SCENE_DIR, WEBAPP, scene_parts_kin
 from stage_scenes import DERIVED_DIR
 
 OUT = os.path.join(WEBAPP, "data", "assemblies.json")
+RUN_OUT = os.path.join(WEBAPP, "data", "run-expected.json")
 
 STAGE_IDS = ("PGC", "PCB5", "PCT5", "PGSB62", "PSC")
 CRANK_IDS = ("CP", "CSS", "CH2", "CH1")
@@ -177,7 +178,8 @@ def build_entry(spec, cdata, fr, shapes):
     from build_modules import align_gear_phase, spin_sets
 
     parts, axes = scene_parts_kin(scene_path(spec["scene"]), fr)
-    derived = json.load(open(scene_path(spec["scene"]))).get("_derived")
+    scene = json.load(open(scene_path(spec["scene"])))
+    derived = scene.get("_derived")
     # a scene that lists both output shaft variants in one spot: keep the one this entry wants
     want = spec.get("shaft", "DS5OL")
     drop = set()
@@ -188,6 +190,8 @@ def build_entry(spec, cdata, fr, shapes):
                     if p["id"] != want:
                         drop.add(i)
     parts = [p for i, p in enumerate(parts) if i not in drop]
+    for p in parts:
+        p["sceneRole"] = p["role"]  # before a crank sleeve is given its shaft's role below
     mates = pin_mates(parts, cdata)
     free = {i for i, p in enumerate(parts) if not is_pin(p["id"])}
     root = {"name": spec["name"], "src": spec["id"], "parts": [], "subs": []}
@@ -310,6 +314,10 @@ def build_entry(spec, cdata, fr, shapes):
     if spinning:
         notes.append("turns freely on its axis: " + " ".join(sorted({p["id"] for p in sub if id(p) in spinning})))
     tree_names = [t["n"] for t in tree if isinstance(t, dict)]
+    doc = {"gf": "assembly", "v": 1, "name": spec["name"], "blurb": spec["blurb"], "parts": doc_parts, "tree": tree}
+    expected = None
+    if spec["tier"] == "module":
+        doc["run"], expected = run_hint(spec, scene, parts, order, axes)
     return {
         "id": spec["id"],
         "tier": spec["tier"],
@@ -317,7 +325,8 @@ def build_entry(spec, cdata, fr, shapes):
         "source": os.path.basename(scene_path(spec["scene"])),
         "notes": notes,
         "top": tree_names,
-        "doc": {"gf": "assembly", "v": 1, "name": spec["name"], "blurb": spec["blurb"], "parts": doc_parts, "tree": tree},
+        "doc": doc,
+        "_expected": expected,
     }
 
 
@@ -329,7 +338,7 @@ def fit_sleeves(sub, cdata):
     import detect
     from build_modules import _rot_about, world_connectors
 
-    stls = detect.stl_files()
+    stls = detect.mesh_files()
     notes = []
 
     def placed(p):
@@ -484,6 +493,49 @@ ASSEMBLIES = [
 TIER_ORDER = {"module": 0, "group": 1, "block": 2}
 
 
+CRANK_FAMILIES = ("CH", "CA", "CSP", "CS")  # mechanics.json: input "crank"
+
+
+def run_hint(spec, scene, parts, order, axes):
+    """The BuildDoc run hint of a module, from the scene's drive and direction, so a module opened
+    alone runs as the configurator runs it; and its expectations for check/kin.test.mts."""
+    drive, direction = scene.get("drive"), scene.get("direction") or 1
+    u_of = {i: u for u, i in enumerate(order, 1)}
+    if not axes:
+        raise SystemExit(f"{spec['id']}: the scene has no stage axes")
+    w = np.asarray(axes[0][1], dtype=float)
+    w = direction * w / np.linalg.norm(w)
+    hint = {}
+    if drive == "sun":
+        core = next(i for i in order if parts[i]["standin"] and parts[i]["stage"] == 0)
+        hint = {"i": u_of[core], "b": "sun"}
+    else:
+        cands = [i for i in order if parts[i]["sceneRole"] == drive and parts[i]["stage"] == 0 and not is_pin(parts[i]["id"])]
+        if not cands:
+            raise SystemExit(f"{spec['id']}: no part turns with the scene's drive ({drive})")
+
+        def rank(i):
+            pid = parts[i]["id"]
+            fam = "".join(ch for ch in pid if not ch.isdigit())
+            # a crank handle first (what a person holds), then any crank part, then by number
+            return (0 if fam == "CH" else 1 if fam in CRANK_FAMILIES else 2, u_of[i])
+
+        hint = {"i": u_of[min(cands, key=rank)]}
+    hint["w"] = [round(float(x), 3) + 0.0 for x in w]
+    expected = {
+        "id": spec["id"],
+        "input": {"u": hint["i"], "b": hint.get("b")},
+        "w": hint["w"],
+        "drive": drive,
+        "direction": direction,
+        "parts": [{"u": u_of[i], "p": parts[i]["id"], "role": parts[i]["sceneRole"], "stage": parts[i]["stage"],
+                   "standin": bool(parts[i]["standin"])} for i in order],
+        "stages": [st.get("rates") for st in (scene.get("kinematics") or {}).get("stages", [])],
+        "teeth": [st.get("teeth") for st in (scene.get("kinematics") or {}).get("stages", [])],
+    }
+    return hint, expected
+
+
 def build_library(cdata, fr):
     shapes = {}
     entries = []
@@ -495,10 +547,17 @@ def build_library(cdata, fr):
         for n in e["notes"]:
             print(f"      {n}")
     entries.sort(key=lambda e: TIER_ORDER[e["tier"]])  # stable: keeps list order within a tier
+    expected = [e.pop("_expected") for e in entries]
+    expected = [x for x in expected if x]
     out = {"about": "Generated by scripts/connectors/build_modules.py (library.py). Do not edit by hand.",
            "assemblies": entries}
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"))
+    run = {"about": "Generated by scripts/connectors/library.py: for each module, the run hint written into its BuildDoc "
+                    "and what the scene says every part does (scene role, stage, the stage rates). Read by check/kin.test.mts.",
+           "modules": expected}
+    with open(RUN_OUT, "w") as f:
+        json.dump(run, f, indent=1)
     return entries
 
 

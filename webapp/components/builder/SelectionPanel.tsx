@@ -43,10 +43,12 @@ interface SelectionPanelProps {
   onLenText: (v: string) => void;
   onApplyLength: (v: number) => void;
   busy: boolean;
+  /** while the build has a run plan: the single selected part's rate, and driving from it */
+  run?: { rate: string | null; canDrive: boolean; label: string; onDrive: () => void } | null;
 }
 
 export function SelectionPanel(props: SelectionPanelProps) {
-  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, onSaveAssembly, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, canIsolate, isolateMode, onIsolate, onExitIsolate, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy } = props;
+  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, onSaveAssembly, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, canIsolate, isolateMode, onIsolate, onExitIsolate, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy, run } = props;
   return (
     <section className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="selection">
       <h2 className="text-xs uppercase tracking-wide text-white/40">Selected</h2>
@@ -65,6 +67,16 @@ export function SelectionPanel(props: SelectionPanelProps) {
               <button className={btn} disabled={adjustInfo.ends < 2} onClick={() => onReAdjust(adjust.which + 1, 0)} data-testid="other-end">
                 Other connector ({adjust.which + 1}/{adjustInfo.ends})
               </button>
+            </div>
+          )}
+          {run && (run.rate || run.canDrive) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="run-part">
+              {run.rate && <span className="text-xs text-white/60" data-testid="run-rate">{run.rate}</span>}
+              {run.canDrive && (
+                <button className={btn} onClick={run.onDrive} data-testid="run-drive-here">
+                  {run.label}
+                </button>
+              )}
             </div>
           )}
           <LookSwitch value={look} onChange={onLook} className="mt-3" testid="look" />

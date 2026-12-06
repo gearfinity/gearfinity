@@ -1,8 +1,11 @@
 // The three.js scene of the build tool: meshes, markers, picking, camera.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { acceleratedRaycast } from "three-mesh-bvh";
+import { acceleratedRaycast, MeshBVH } from "three-mesh-bvh";
 import type { Placed } from "@/lib/build3d";
+import { poseAt, type RunPlan, type RunStep } from "@/lib/kin";
+import type { MechPart } from "@/lib/mech";
+import { soupToGeometry } from "@/lib/stl";
 import type { Loaded } from "./geometry";
 
 export const MARKER_COLOR: Record<string, number> = {
@@ -75,6 +78,50 @@ interface Marker {
   mesh: THREE.Mesh;
 }
 
+/** One body of a part as its own geometry (a printed core's sun and planets), cut from the part's
+ *  triangle soup by its range in data/mech.json; cached per loaded geometry. */
+const bodyGeoCache = new WeakMap<Loaded, Map<string, THREE.BufferGeometry>>();
+function bodyGeometry(l: Loaded, id: string, start: number, count: number): THREE.BufferGeometry {
+  let m = bodyGeoCache.get(l);
+  if (!m) bodyGeoCache.set(l, (m = new Map()));
+  let g = m.get(id);
+  if (!g) {
+    g = soupToGeometry({ positions: l.soup.positions.slice(start * 9, (start + count) * 9) });
+    (g as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = new MeshBVH(g);
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    m.set(id, g);
+  }
+  return g;
+}
+
+/** What setRun needs to know about a placed part: its loaded geometry and its bodies. */
+export interface RunPartInfo {
+  loaded: Loaded;
+  mech?: MechPart;
+}
+
+interface RunAnim {
+  mesh: THREE.Mesh;
+  m0: THREE.Matrix4;
+  steps: RunStep[];
+  uid: number;
+  body: string;
+}
+
+interface RunState {
+  anims: RunAnim[];
+  /** body meshes added beside a part's own mesh, per uid */
+  extras: Map<number, THREE.Mesh[]>;
+  /** part meshes showing one body only, and the whole geometry to put back */
+  swapped: { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }[];
+  theta: number;
+  playing: boolean;
+  rpm: number;
+  /** +1, or -1 to turn the other way */
+  dir: number;
+}
+
 export class BuildScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -97,6 +144,11 @@ export class BuildScene {
   private dirty = true;
   private raf = 0;
   private ro: ResizeObserver;
+  private run: RunState | null = null;
+  /** recent frame intervals and per-frame work while running, ms */
+  private frameTimes: number[] = [];
+  private workTimes: number[] = [];
+  private lastFrame = 0;
 
   constructor(private el: HTMLDivElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -133,9 +185,14 @@ export class BuildScene {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
     this.resize();
-    const loop = () => {
+    const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
+      const t0 = performance.now();
+      const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 0;
+      this.lastFrame = now;
       this.controls.update();
+      const playing = !!this.run?.playing;
+      if (playing) this.tickRun(dt);
       if (this.dirty) {
         this.dirty = false;
         if (this.ring.visible) {
@@ -147,8 +204,14 @@ export class BuildScene {
         }
         this.renderer.render(this.scene, this.camera);
       }
+      if (playing) {
+        if (dt > 0) this.frameTimes.push(dt * 1000);
+        this.workTimes.push(performance.now() - t0);
+        if (this.frameTimes.length > 120) this.frameTimes.shift();
+        if (this.workTimes.length > 120) this.workTimes.shift();
+      }
     };
-    loop();
+    this.raf = requestAnimationFrame(loop);
   }
 
   touch() {
@@ -166,6 +229,7 @@ export class BuildScene {
   }
 
   setPart(p: Placed, l: Loaded, color: string) {
+    if (this.run) this.setRun(null);
     let m = this.meshes.get(p.uid);
     if (!m) {
       m = new THREE.Mesh(l.geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }));
@@ -189,6 +253,7 @@ export class BuildScene {
   }
 
   removeMissing(keep: Set<number>) {
+    if (this.run && [...this.meshes.keys()].some((u) => !keep.has(u))) this.setRun(null);
     for (const [uid, m] of this.meshes) {
       if (!keep.has(uid)) {
         this.root.remove(m);
@@ -224,6 +289,13 @@ export class BuildScene {
       mat.emissive.set(sel ? SELECT_EMISSIVE : hov ? HOVER_EMISSIVE : 0x000000);
       mat.emissiveIntensity = sel ? (hov ? 0.75 : 0.55) : hov ? 0.3 : 0;
       if (hov && lk === "hidden") reveal.push({ geometry: m.geometry, matrix: m.matrix, color });
+      // a running core's sun and planets share the part's material; they follow its look
+      for (const x of this.run?.extras.get(uid) ?? []) {
+        x.visible = m.visible;
+        x.userData.look = lk;
+        x.renderOrder = m.renderOrder;
+        if (hov && lk === "hidden") reveal.push({ geometry: x.geometry, matrix: x.matrix, color });
+      }
     }
     this.reveal.set(reveal);
     this.dirty = true;
@@ -329,7 +401,8 @@ export class BuildScene {
     const x = clientX - rect.left, y = clientY - rect.top;
     this.raycaster.setFromCamera(new THREE.Vector2((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1), this.camera);
     // hidden parts can't be hit; a see-through part is only hit when no solid part is under the pointer
-    const hits = this.raycaster.intersectObjects([...this.meshes.values()].filter((m) => m.visible), false);
+    const extras = [...(this.run?.extras.values() ?? [])].flat();
+    const hits = this.raycaster.intersectObjects([...this.meshes.values(), ...extras].filter((m) => m.visible), false);
     const hit = hits.find((h) => h.object.userData.look !== "ghost") ?? hits[0];
     return hit ? { uid: hit.object.userData.uid as number } : null;
   }
@@ -356,6 +429,137 @@ export class BuildScene {
     this.controls.target.copy(c);
     this.controls.update();
     this.dirty = true;
+  }
+
+  // ---- running a build (lib/kin): body meshes, exact poses, no React state per frame
+
+  /** Start showing a plan (theta 0, paused), or null to put every mesh back exactly. */
+  setRun(plan: RunPlan | null, info?: (uid: number) => RunPartInfo | undefined) {
+    const old = this.run;
+    if (old) {
+      for (const a of old.anims) {
+        a.mesh.matrix.copy(a.m0);
+        a.mesh.matrixWorldNeedsUpdate = true;
+      }
+      for (const { mesh, geometry } of old.swapped) mesh.geometry = geometry;
+      for (const list of old.extras.values()) for (const x of list) this.root.remove(x);
+      this.run = null;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.resize();
+    }
+    this.frameTimes = [];
+    this.workTimes = [];
+    this.dirty = true;
+    if (!plan || !plan.ok) return;
+    const run: RunState = { anims: [], extras: new Map(), swapped: [], theta: 0, playing: false, rpm: old?.rpm ?? 12, dir: old?.dir ?? 1 };
+    const byUid = new Map<number, typeof plan.motions>();
+    for (const m of plan.motions) {
+      if (!byUid.has(m.uid)) byUid.set(m.uid, []);
+      byUid.get(m.uid)!.push(m);
+    }
+    for (const [uid, motions] of byUid) {
+      const mesh = this.meshes.get(uid);
+      if (!mesh) continue;
+      const m0 = mesh.matrix.clone();
+      const it = info?.(uid);
+      const bodies = (it?.mech?.bodies ?? []).filter((b) => !b.virtual);
+      const tris = it ? it.loaded.soup.positions.length / 9 : 0;
+      // split only when the loaded mesh is the one the ranges describe (not a print-file fallback)
+      const split = !!it && bodies.length > 1 && bodies.every((b) => b.start + b.count <= tris) && Math.max(...bodies.map((b) => b.start + b.count)) === tris;
+      if (!split) {
+        const main = motions.find((m) => m.body === "main") ?? motions[0];
+        run.anims.push({ mesh, m0, steps: main.steps, uid, body: main.body });
+        continue;
+      }
+      const main = bodies.find((b) => b.role === "main")!;
+      run.swapped.push({ mesh, geometry: mesh.geometry });
+      mesh.geometry = bodyGeometry(it!.loaded, main.id, main.start, main.count);
+      const list: THREE.Mesh[] = [];
+      for (const b of bodies) {
+        let target = mesh;
+        if (b !== main) {
+          target = new THREE.Mesh(bodyGeometry(it!.loaded, b.id, b.start, b.count), mesh.material);
+          target.raycast = acceleratedRaycast;
+          target.matrixAutoUpdate = false;
+          target.matrix.copy(m0);
+          target.userData = { uid, body: b.id, color: mesh.userData.color, look: mesh.userData.look };
+          target.visible = mesh.visible;
+          target.renderOrder = mesh.renderOrder;
+          this.root.add(target);
+          list.push(target);
+        }
+        const mo = motions.find((m) => m.body === b.id);
+        if (mo) run.anims.push({ mesh: target, m0, steps: mo.steps, uid, body: b.id });
+      }
+      run.extras.set(uid, list);
+    }
+    this.run = run;
+    // small screens: fewer pixels while parts move
+    if (this.el.clientWidth < 640) {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      this.resize();
+    }
+    this.applyRun();
+  }
+
+  get running() {
+    return !!this.run;
+  }
+
+  setRunPlaying(playing: boolean) {
+    if (this.run) this.run.playing = playing;
+    this.frameTimes = [];
+    this.workTimes = [];
+  }
+
+  setRunSpeed(rpm: number, dir: number) {
+    if (!this.run) return;
+    // reversing mid-turn keeps the pose: the pose at -theta, turning the other way, is the same
+    if (dir !== this.run.dir) this.run.theta = -this.run.theta;
+    this.run.rpm = rpm;
+    this.run.dir = dir;
+    this.applyRun();
+  }
+
+  /** the input's angle, radians (signed by direction) */
+  runTheta() {
+    return this.run ? this.run.theta * this.run.dir : 0;
+  }
+
+  /** set an exact pose: the input turned by theta (radians, in the plan's direction) */
+  stepRun(theta: number) {
+    if (!this.run) return;
+    this.run.theta = theta * this.run.dir;
+    this.applyRun();
+  }
+
+  tickRun(dt: number) {
+    const r = this.run;
+    if (!r) return;
+    r.theta += (dt * r.rpm * 2 * Math.PI) / 60;
+    this.applyRun();
+  }
+
+  private applyRun() {
+    const r = this.run;
+    if (!r) return;
+    const th = r.theta * r.dir;
+    for (const a of r.anims) {
+      a.mesh.matrix.copy(poseAt(a.m0, a.steps, th));
+      a.mesh.matrixWorldNeedsUpdate = true;
+    }
+    this.dirty = true;
+  }
+
+  /** every moving body's matrix now (column-major, as three stores it) */
+  runPose(): { uid: number; body: string; m: number[] }[] {
+    return (this.run?.anims ?? []).map((a) => ({ uid: a.uid, body: a.body, m: [...a.mesh.matrix.elements] }));
+  }
+
+  /** mean frame interval and per-frame work over the last 120 frames while playing, ms */
+  runFrameStats() {
+    const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    return { frameMs: mean(this.frameTimes), workMs: mean(this.workTimes), frames: this.frameTimes.length, pixelRatio: this.renderer.getPixelRatio() };
   }
 
   dispose() {

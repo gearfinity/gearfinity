@@ -9447,7 +9447,7 @@
      0.0
     ]
    ],
-   "triangles": 9689,
+   "triangles": 9676,
    "connectors": [
     {
      "id": "c0",
@@ -9593,9 +9593,8 @@
      "confidence": "ok"
     }
    ],
-   "notes": [
-    "mesh is not watertight; sections may miss loops"
-   ]
+   "notes": [],
+   "mesh": "/catalog/build/HG.stl"
   },
   "HP1": {
    "id": "HP1",
@@ -10657,17 +10656,17 @@
    "file": "/catalog/parts/HPB1_handle_plate_bracket_half.stl",
    "bbox": [
     [
-     0.0,
+     0.079,
      0.0,
      0.666
     ],
     [
      119.0,
-     104.965,
+     104.465,
      18.416
     ]
    ],
-   "triangles": 7793,
+   "triangles": 7289,
    "connectors": [
     {
      "id": "c0",
@@ -10873,7 +10872,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/HPB1.stl"
   },
   "HPB2": {
    "id": "HPB2",
@@ -10886,11 +10886,11 @@
     ],
     [
      118.921,
-     104.077,
+     103.577,
      26.077
     ]
    ],
-   "triangles": 6625,
+   "triangles": 6573,
    "connectors": [
     {
      "id": "c0",
@@ -11142,7 +11142,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/HPB2.stl"
   },
   "HPB3": {
    "id": "HPB3",
@@ -12208,7 +12209,7 @@
      15.0
     ]
    ],
-   "triangles": 37430,
+   "triangles": 34894,
    "connectors": [
     {
      "id": "c0",
@@ -12551,7 +12552,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/PGC5M.stl"
   },
   "PGC5MT": {
    "id": "PGC5MT",
@@ -12568,7 +12570,7 @@
      15.0
     ]
    ],
-   "triangles": 37769,
+   "triangles": 35233,
    "connectors": [
     {
      "id": "c0",
@@ -12911,7 +12913,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/PGC5MT.stl"
   },
   "PGC5O": {
    "id": "PGC5O",
@@ -12928,7 +12931,7 @@
      15.0
     ]
    ],
-   "triangles": 35224,
+   "triangles": 29636,
    "connectors": [
     {
      "id": "c0",
@@ -13271,7 +13274,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/PGC5O.stl"
   },
   "PGC5OT": {
    "id": "PGC5OT",
@@ -13288,7 +13292,7 @@
      15.14
     ]
    ],
-   "triangles": 38707,
+   "triangles": 33119,
    "connectors": [
     {
      "id": "c0",
@@ -13631,7 +13635,8 @@
    ],
    "notes": [
     "mesh is not watertight; sections may miss loops"
-   ]
+   ],
+   "mesh": "/catalog/build/PGC5OT.stl"
   },
   "PGSB62": {
    "id": "PGSB62",

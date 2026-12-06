@@ -40,6 +40,17 @@ export function shaftTemplate(c: CustomShaft) {
 export const geoKey = (p: { file: string; custom?: CustomShaft }) =>
   p.custom ? `custom:${p.custom.baseId}:${p.custom.optionId}:${p.custom.length}` : p.file;
 
+// print file URL -> build mesh URL (print supports removed). Filled once from the tray parts;
+// geoKey stays the print file, and Placed.file is never changed, so downloads keep the supports.
+const meshFor = new Map<string, string>();
+
+export function registerBuildMeshes(parts: Record<string, { file: string | null; mesh?: string | null }>) {
+  for (const p of Object.values(parts)) if (p.file && p.mesh) meshFor.set(p.file, p.mesh);
+}
+
+/** the URL the builder loads for a part file: its build mesh when there is one */
+export const meshUrl = (file: string) => meshFor.get(file) ?? file;
+
 export function loadGeometry(p: { file: string; custom?: CustomShaft }): Promise<Loaded> {
   const key = geoKey(p);
   let l = loadCache.get(key);
@@ -49,7 +60,9 @@ export function loadGeometry(p: { file: string; custom?: CustomShaft }): Promise
       const len = p.custom.length;
       l = loadSoup(t.url).then((s) => finish(stretchShaft(s, t, opt, len)));
     } else {
-      l = loadSoup(p.file).then(finish);
+      const mesh = meshFor.get(p.file);
+      // a build mesh that is missing (a deploy that never ran the pipeline) falls back to the print file
+      l = (mesh ? loadSoup(mesh).catch(() => loadSoup(p.file)) : loadSoup(p.file)).then(finish);
     }
     loadCache.set(key, l);
   }

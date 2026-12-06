@@ -40,6 +40,29 @@ export interface TestHookContext {
   isolateState: { mode: "hide" | "ghost"; uids: number[]; prev: Record<number, Look> } | null;
   /** the account side: who is signed in, their builds, and the account build on screen */
   cloud: () => unknown;
+  /** running the build (design 2.8) */
+  run: RunHook;
+  runState: { active: boolean; playing: boolean; ok: boolean; error: string | null; rpm: number; reversed: boolean };
+}
+
+export interface RunHookOpts {
+  input?: { uid: number; body?: string };
+  w?: number[];
+  hold?: string[];
+}
+
+export interface RunHook {
+  plan: (opts?: RunHookOpts) => unknown;
+  start: (opts?: RunHookOpts) => void;
+  pause: () => void;
+  stop: () => void;
+  set: (o: { rpm?: number; reversed?: boolean; input?: { uid: number; body?: string } }) => void;
+  step: (theta: number) => void;
+  pose: () => { uid: number; body: string; m: number[] }[];
+  theta: () => number;
+  frameMs: () => number | null;
+  frameStats: () => unknown;
+  residual: () => { maxDiff: number; extras: number };
 }
 
 export function makeTestHook(c: TestHookContext) {
@@ -62,6 +85,7 @@ export function makeTestHook(c: TestHookContext) {
       checking: c.checking,
       selected: c.selected,
       isolate: c.isolateState,
+      run: { ...c.runState, theta: s?.runTheta() ?? 0, running: !!s?.running },
       pending: c.pending ? c.pending.item.label : null,
       adjust: c.adjust ? { which: c.adjust.which, rot: c.adjust.rot } : null,
       hoverMarker: c.hoverMarker,
@@ -106,6 +130,7 @@ export function makeTestHook(c: TestHookContext) {
     store: c.store,
     isolate: c.isolate,
     cloud: c.cloud,
+    run: c.run,
     expandAll: c.expandAll,
     collapseAll: c.collapseAll,
     group: c.group,

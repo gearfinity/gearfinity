@@ -30,6 +30,8 @@ import {
   type Placed,
 } from "@/lib/build3d";
 import { findCollisions, type Body } from "@/lib/collide";
+import { planRun, type RunOpts, type RunPlan } from "@/lib/kin";
+import type { MechPart } from "@/lib/mech";
 import { lengthLimits, SHAFT_TEMPLATES, shaftFileName } from "@/lib/shaft";
 import { downloadBlob, writeStl } from "@/lib/stl";
 import {
@@ -74,7 +76,8 @@ import {
 import { cloud, CloudError, type BuildSummary } from "@/lib/cloud";
 import { makeZip } from "@/lib/zip";
 import { BuildScene, type Look } from "./BuildScene";
-import { geoKey, loadGeometry, loadSoup, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
+import { geoKey, loadGeometry, loadSoup, registerBuildMeshes, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
+import { RunBar, type RunChoice } from "./RunBar";
 import { BuildTree, type RowAction, type SelectMode } from "./BuildTree";
 import { PartsPanel } from "./PartsPanel";
 import { SelectionPanel } from "./SelectionPanel";
@@ -104,6 +107,59 @@ interface Props {
   /** the /b/ share page: the build to show; the local draft is neither read nor written */
   initialDoc?: BuildDoc;
   shared?: SharedInfo;
+  /** how each part moves when the build runs (data/mech.json) */
+  mech?: Record<string, MechPart>;
+}
+
+const NO_MECH: Record<string, MechPart> = {};
+
+/** a run setting: the input part (and body) and the way it turns */
+interface RunPick {
+  uid: number;
+  body?: string;
+  w?: number[];
+}
+
+/** One choice per drivable rotor of a plan: parts that move together on one line are one rotor;
+ *  a crank part stands for its rotor, a printed core's sun for a rotor with nothing else on it. */
+function runChoices(plan: RunPlan | null, placed: Placed[], parts: Record<string, TrayPart>, mech: Record<string, MechPart>): { choices: RunChoice[]; drivable: Set<number> } {
+  const choices: RunChoice[] = [];
+  const drivable = new Set<number>();
+  if (!plan) return { choices, drivable };
+  const pid = new Map(placed.map((p) => [p.uid, p.partId]));
+  const name = (uid: number, body: string) => {
+    const id = pid.get(uid) ?? "";
+    const n = parts[id]?.name ?? id;
+    return body === "main" ? `${n} ${id}` : `${body[0].toUpperCase()}${body.slice(1)} of ${id}`;
+  };
+  const groups = new Map<string, { uid: number; body: string }[]>();
+  for (const m of plan.motions) {
+    if (m.steps.length !== 1 || mech[pid.get(m.uid) ?? ""]?.bodies.find((b) => b.id === m.body)?.role === "planet") continue;
+    const st = m.steps[0];
+    const d = new THREE.Vector3(...st.dir).normalize();
+    const sgn = Math.sign(d.z || d.y || d.x) || 1;
+    d.multiplyScalar(sgn);
+    const o = new THREE.Vector3(...st.origin);
+    o.addScaledVector(d, -o.dot(d));
+    const key = `${sgn * st.rate > 0 ? "+" : "-"}${st.q.n.replace("-", "")}/${st.q.d}|${d.toArray().map((x) => x.toFixed(2))}|${o.toArray().map((x) => x.toFixed(1))}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push({ uid: m.uid, body: m.body });
+  }
+  const rank = (x: { uid: number; body: string }) => {
+    const mp = mech[pid.get(x.uid) ?? ""];
+    return (x.body === "main" ? 0 : 2) + (mp?.input === "crank" ? -1 : 0);
+  };
+  const inKey = plan.input ? `${plan.input.uid}:${plan.input.body}` : "";
+  for (const members of groups.values()) {
+    for (const x of members) drivable.add(x.uid);
+    const rep = members.find((x) => `${x.uid}:${x.body}` === inKey) ?? [...members].sort((a, b) => rank(a) - rank(b) || a.uid - b.uid)[0];
+    choices.push({ value: rep.body === "main" ? `${rep.uid}` : `${rep.uid}:${rep.body}`, label: name(rep.uid, rep.body) });
+  }
+  for (const n of plan.notes) if (n.kind === "undriven") for (const u of n.uids) if (!drivable.has(u)) {
+    drivable.add(u);
+    choices.push({ value: `${u}`, label: `${name(u, "main")} (not driven now)` });
+  }
+  return { choices, drivable };
 }
 
 const UNTITLED = "Untitled build";
@@ -134,7 +190,13 @@ interface MarkerHover {
   w?: number;
 }
 
-export default function Builder3D({ parts, types, library, groups, catalog, initialDoc, shared }: Props) {
+export default function Builder3D({ parts, types, library, groups, catalog, initialDoc, shared, mech }: Props) {
+  // the builder shows and collides build meshes (print supports removed); before the first load
+  // (?printmeshes shows the print files instead: the support check compares the two)
+  useMemo(() => {
+    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("printmeshes")) registerBuildMeshes(parts);
+  }, [parts]);
+  const mechAll = mech ?? NO_MECH;
   const holder = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BuildScene | null>(null);
   const [placed, setPlaced] = useState<Placed[]>([]);
@@ -342,6 +404,106 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
 
   const collidingSet = useMemo(() => new Set(colliding.flat()), [colliding]);
 
+  // ---- running the build (lib/kin): the plan follows the build; the scene animates it without
+  // React state per frame; any edit stops it and puts every part back
+  const [runPick, setRunPick] = useState<RunPick | null>(null);
+  const [runDir, setRunDir] = useState(1);
+  const [runHold, setRunHold] = useState<string[]>([]);
+  const [runActive, setRunActive] = useState(false);
+  const [runPlaying, setRunPlaying] = useState(false);
+  const [runRpm, setRunRpm] = useState(12);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const runOpts = useMemo((): RunOpts => ({ run: runPick ?? undefined, hold: runHold.length ? runHold : undefined }), [runPick, runHold]);
+  const plan = useMemo(() => (placed.length ? planRun(placed, mechAll, types, runOpts) : null), [placed, mechAll, types, runOpts]);
+  const runSel = useMemo(() => runChoices(plan, placed, parts, mechAll), [plan, placed, parts, mechAll]);
+  const stopRun = () => {
+    setRunActive(false);
+    setRunPlaying(false);
+  };
+  // an edit (any change to the parts) or picking something to place stops the run
+  const runPlacedRef = useRef(placed);
+  useEffect(() => {
+    if (runPlacedRef.current === placed) return;
+    runPlacedRef.current = placed;
+    stopRun();
+    if (!placed.length) {
+      setRunPick(null);
+      setRunDir(1);
+      setRunHold([]);
+    }
+  }, [placed]);
+  useEffect(() => {
+    if (pending) stopRun();
+  }, [pending]);
+  const runShown = useRef<RunPlan | null>(null);
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    if (!runActive || !plan?.ok) {
+      if (s.running) s.setRun(null);
+      runShown.current = null;
+      return;
+    }
+    // (re)build the body meshes when the plan changed, or when meshes were rebuilt under it
+    if (runShown.current !== plan || !s.running) {
+      runShown.current = plan;
+      s.setRun(plan, (uid) => {
+        const p = placedRef.current.find((x) => x.uid === uid);
+        const l = p && loaded.current.get(geoKey(p));
+        return l ? { loaded: l, mech: mechAll[p.partId] } : undefined;
+      });
+    }
+    s.setRunSpeed(runRpm, runDir);
+    s.setRunPlaying(runPlaying);
+  }, [runActive, plan, runRpm, runDir, runPlaying, geoTick, mechAll]);
+  const runInputValue = plan?.input ? (plan.input.body === "main" ? `${plan.input.uid}` : `${plan.input.uid}:${plan.input.body}`) : "";
+  const pickRunInput = (value: string) => {
+    const [u, b] = value.split(":");
+    setRunPick({ uid: Number(u), body: b });
+    setRunDir(1);
+  };
+  /** what a save writes: only once an input was picked (or came with the build), or reversed */
+  const runMeta = useMemo(() => {
+    if (!runPick && runDir === 1) return null;
+    const uid = runPick?.uid ?? plan?.input?.uid;
+    if (uid === undefined) return null;
+    const body = runPick ? runPick.body : plan?.input?.body === "main" ? undefined : plan?.input?.body;
+    const w0 = runPick?.w ?? plan?.w;
+    return { uid, body, w: w0 && runDir === -1 ? w0.map((x) => -x) : w0 };
+  }, [runPick, runDir, plan]);
+  /** a hint that arrives with an assembly placed into an empty build */
+  const adoptRun = useRef<{ run: NonNullable<BuildDoc["run"]>; us: number[] } | null>(null);
+  const runSummary = (pl: RunPlan | null) =>
+    pl && {
+      ok: pl.ok,
+      reason: pl.reason ?? null,
+      message: pl.message ?? null,
+      conflict: pl.conflict ?? null,
+      input: pl.input ?? null,
+      w: pl.w ?? null,
+      ratio: pl.ratio ?? null,
+      notes: pl.notes,
+      parts: Object.entries(pl.rates).map(([key, r]) => {
+        const [u, body] = key.split(":");
+        const uid = Number(u);
+        return {
+          uid,
+          partId: placedRef.current.find((x) => x.uid === uid)?.partId ?? null,
+          body,
+          rate: r.d === "1" ? r.n : `${r.n}/${r.d}`,
+          rateNum: Number(r.n) / Number(r.d),
+          steps: pl.motions.find((m) => m.key === key)?.steps ?? [],
+        };
+      }),
+    };
+
   useEffect(() => {
     sceneRef.current?.paint(new Set(selected), collidingSet, look, new Set(hover));
   });
@@ -448,6 +610,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       setNotice(null);
       preload(item.parts);
       const cur = placedRef.current;
+      const adopt = adoptRun.current;
+      adoptRun.current = null;
       if (!cur.length) {
         // first part: rest it on the ground plane, centred on the origin
         const box = new THREE.Box3();
@@ -459,6 +623,13 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
         if (!box.isEmpty()) frame.makeTranslation(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, -box.min.z);
         const made = place(item, frame);
         if (made.length > 1) addAssembly(made.map((m) => m.uid), item.groupName ?? item.label, src, tpl, tplU);
+        // an assembly placed into an empty build brings its run setting, its direction turned with it
+        const k = adopt ? adopt.us.indexOf(adopt.run.i) : -1;
+        if (adopt && k >= 0 && made[k]) {
+          const w = adopt.run.w && new THREE.Vector3(...adopt.run.w).transformDirection(frame).toArray();
+          setRunPick({ uid: made[k].uid, body: adopt.run.b, w });
+        } else setRunPick(null);
+        setRunDir(1);
         fitNext.current = true;
         setPlaced(made);
         setSelected(made.map((m) => m.uid));
@@ -497,6 +668,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       return;
     }
     const item = makeItem(e.doc.name, list.map((x) => x.part), types, e.doc.name);
+    adoptRun.current = e.doc.run ? { run: e.doc.run, us: list.map((x) => x.u) } : null;
     begin(item, false, e.tier === "mine" ? undefined : e.id, e.doc.tree, list.map((x) => x.u));
     const miss = skippedNotice(skipped, e.doc.name);
     if (miss) setNotice(miss);
@@ -945,8 +1117,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   /** parts lifted out for a move still belong to the build */
   const allParts = useMemo(() => [...placed, ...(pending?.stash ?? [])], [placed, pending]);
   // while isolated, a save keeps the looks the build has outside isolate
-  const docNow = (name = buildName): BuildDoc => serialize(plain(allParts), treeState, isolate ? isolate.prev : look, { name, catalog });
-  const docJson = useMemo(() => JSON.stringify(docNow()), [allParts, treeState, look, isolate, buildName, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docNow = (name = buildName): BuildDoc => serialize(plain(allParts), treeState, isolate ? isolate.prev : look, { name, catalog, run: runMeta });
+  const docJson = useMemo(() => JSON.stringify(docNow()), [allParts, treeState, look, isolate, buildName, catalog, runMeta]); // eslint-disable-line react-hooks/exhaustive-deps
   const storeFailed = useRef(false);
   const storeError = (e: unknown) => setNotice(e instanceof StoreError || e instanceof Error ? e.message : "This browser would not save the build. Export it as a file instead.");
   useEffect(() => {
@@ -1009,6 +1181,10 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     setIsolate(null);
     setLook(lk);
     setPlaced(made);
+    const ri = doc.run ? list.findIndex((x) => x.u === doc.run!.i) : -1;
+    setRunPick(doc.run && ri >= 0 ? { uid: made[ri].uid, body: doc.run.b, w: doc.run.w } : null);
+    setRunDir(1);
+    setRunHold([]);
     setBuildName(doc.name || UNTITLED);
     setSavedId(how.savedId ?? null);
     setCloudRev(how.rev ?? null);
@@ -1495,6 +1671,46 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       store: () => loadStore(),
       isolate: (mode, uids) => (mode ? startIsolate(mode, uids ?? selected) : exitIsolate()),
       isolateState: isolate ? { mode: isolate.mode, uids: isolate.uids, prev: isolate.prev } : null,
+      runState: { active: runActive, playing: runPlaying, ok: !!plan?.ok, error: plan && plan.reason === "locked" ? (plan.message ?? null) : null, rpm: runRpm, reversed: runDir === -1 },
+      run: {
+        plan: (o) => runSummary(planRun(placedRef.current, mechAll, types, { ...runOpts, ...(o?.input ? { input: o.input } : {}), ...(o?.w ? { w: o.w } : {}), ...(o?.hold ? { hold: o.hold } : {}) })),
+        start: (o) => {
+          if (o?.input || o?.w) setRunPick({ uid: o.input?.uid ?? plan?.input?.uid ?? 0, body: o.input?.body, w: o.w });
+          if (o?.hold) setRunHold(o.hold);
+          setRunActive(true);
+          setRunPlaying(true);
+        },
+        pause: () => setRunPlaying(false),
+        stop: () => {
+          stopRun();
+          setRunHold([]);
+        },
+        set: (o) => {
+          if (o.rpm !== undefined) setRunRpm(o.rpm);
+          if (o.reversed !== undefined) setRunDir(o.reversed ? -1 : 1);
+          if (o.input) setRunPick({ uid: o.input.uid, body: o.input.body });
+        },
+        step: (theta) => {
+          setRunPlaying(false);
+          const sc = sceneRef.current;
+          sc?.setRunPlaying(false);
+          sc?.stepRun(theta);
+        },
+        pose: () => sceneRef.current?.runPose() ?? [],
+        theta: () => sceneRef.current?.runTheta() ?? 0,
+        frameMs: () => sceneRef.current?.runFrameStats().frameMs ?? null,
+        frameStats: () => sceneRef.current?.runFrameStats() ?? null,
+        residual: () => {
+          // how far every part mesh is from its placed matrix, and how many body meshes are left
+          const sc = sceneRef.current;
+          let worst = 0;
+          for (const p of placedRef.current) {
+            const m = sc?.meshes.get(p.uid);
+            if (m) worst = Math.max(worst, ...m.matrix.elements.map((e, i) => Math.abs(e - p.matrix.elements[i])));
+          }
+          return { maxDiff: worst, extras: sc ? sc.root.children.filter((c) => c.userData.body).length : 0 };
+        },
+      },
       cloud: () => ({
         user: acct.me ? { id: acct.me.id, email: acct.me.email, displayName: acct.me.displayName, termsAccepted: acct.me.termsAccepted } : null,
         builds: acct.builds,
@@ -1532,6 +1748,22 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
         : `${colliding.length} pairs of parts run into each other: ${colliding.slice(0, 3).map((c) => names(c).join(" and ")).join("; ")}${colliding.length > 3 ? "; ..." : ""}.`
       : null;
 
+  // the selected part while a plan exists: its rate, and "Drive from here"
+  const selRun = (() => {
+    if (!single || !plan || plan.reason === "nothing") return null;
+    const core = mechAll[single.partId]?.bodies.some((b) => b.id === "sun");
+    const body = core ? "sun" : "main";
+    const r = plan.ok ? plan.rates[`${single.uid}:${body}`] : undefined;
+    const isInput = plan.input?.uid === single.uid && plan.input.body === body;
+    let rate: string | null = null;
+    if (r && plan.ok) {
+      const v = Number(r.n) / Number(r.d);
+      const exact = r.d === "1" ? r.n : `${r.n}/${r.d}`;
+      rate = isInput ? "This part is the input." : v === 0 ? "Stays still while the build runs." : `${+v.toFixed(3)}x the input${core ? " (its sun)" : ""}, ${exact}${v < 0 ? ", turning the other way" : ""}`;
+    }
+    const canDrive = !isInput && (core || runSel.drivable.has(single.uid));
+    return { rate, canDrive, label: core ? "Drive from its sun" : "Drive from here", onDrive: () => pickRunInput(core ? `${single.uid}:sun` : `${single.uid}`) };
+  })();
   const selLabel = single
     ? `${single.partId}${single.custom ? `, ${single.custom.length} mm` : ""}`
     : selParts.length
@@ -1641,8 +1873,9 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               {confirmClear ? "Click again to clear" : "Clear build"}
             </button>
           )}
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col items-center gap-1.5 [&>*]:pointer-events-auto">
           {isolate && (
-            <div className="absolute inset-x-2 bottom-2 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#15171c]/90 px-2 py-1.5 text-sm text-white/80" data-testid="isolate-bar">
+            <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#15171c]/90 px-2 py-1.5 text-sm text-white/80" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} data-testid="isolate-bar">
               <span className="whitespace-nowrap">
                 Isolated: {isolate.uids.length} {isolate.uids.length === 1 ? "part" : "parts"}
               </span>
@@ -1669,6 +1902,35 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               </button>
             </div>
           )}
+          {plan && !pending && plan.reason !== "nothing" && (
+            <RunBar
+              plan={plan}
+              playing={runActive && runPlaying && plan.ok}
+              rpm={runRpm}
+              inputs={runSel.choices}
+              inputValue={runInputValue}
+              compact={narrow}
+              onPlay={() => {
+                if (!runActive) {
+                  setRunActive(true);
+                  setRunPlaying(true);
+                } else setRunPlaying((v) => !v);
+              }}
+              onReset={() => {
+                setRunPlaying(false);
+                sceneRef.current?.setRunPlaying(false);
+                sceneRef.current?.stepRun(0);
+              }}
+              onReverse={() => setRunDir((d) => -d)}
+              onSpeed={setRunRpm}
+              onInput={pickRunInput}
+              onSelect={(uids) => {
+                setAdjust(null);
+                setSelected(uids);
+              }}
+            />
+          )}
+          </div>
           {checking && <div className="absolute bottom-2 right-2 z-10 rounded bg-black/50 px-2 py-1 text-xs text-white/60">Checking fit...</div>}
         </div>
 
@@ -1932,6 +2194,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
           onLenText={setLenText}
           onApplyLength={applyLength}
           busy={busy}
+          run={selRun}
         />
 
         <PartsPanel
