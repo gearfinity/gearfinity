@@ -56,16 +56,22 @@ import {
 import { DocError, parseDoc, serialize, type BuildDoc, type PlainPart } from "@/lib/doc";
 import { decodeShare, encodeShare, LINK_LIMIT } from "@/lib/share";
 import {
+  CLOUD_DRAFT,
+  clearCloudDraft,
   deleteAssembly,
+  markCloud,
   deleteBuild,
   loadStore,
   renameBuild,
   saveAssembly,
   saveBuild,
   saveDraft,
+  setNextNotice,
   StoreError,
+  takeNextNotice,
   type SavedBuild,
 } from "@/lib/store";
+import { cloud, CloudError, type BuildSummary } from "@/lib/cloud";
 import { makeZip } from "@/lib/zip";
 import { BuildScene, type Look } from "./BuildScene";
 import { geoKey, loadGeometry, loadSoup, shaftTemplate, stretchConnectors, type Loaded } from "./geometry";
@@ -74,12 +80,17 @@ import { PartsPanel } from "./PartsPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { makeTestHook } from "./testHook";
 import { LIBRARY_TAB, Tray } from "./Tray";
-import { BuildBar, OpenDialog, ShareDialog } from "./BuildBar";
+import { BuildBar, OpenDialog, ShareDialog, type ShortLink } from "./BuildBar";
+import { useCloud } from "./useCloud";
+import { ConflictDialog } from "./ConflictDialog";
+import { MigrateDialog } from "./MigrateDialog";
+import { ReportDialog } from "./ReportDialog";
+import { ShareBanner } from "./ShareBanner";
 import { docParts, skippedNotice, uidsByU } from "./hydrate";
-import { btn, btnMain, type Adjust, type LibEntry, type Pending, type TrayPart } from "./types";
+import { btn, btnMain, type Adjust, type LibEntry, type Pending, type SharedInfo, type TrayPart } from "./types";
 import { MARKER_COLOR } from "./BuildScene";
 
-export type { TrayPart, LibEntry } from "./types";
+export type { TrayPart, LibEntry, SharedInfo } from "./types";
 export type { Look } from "./BuildScene";
 
 interface Props {
@@ -90,9 +101,14 @@ interface Props {
   groups: string[];
   /** connectors.json version, stamped on saved builds */
   catalog?: string;
+  /** the /b/ share page: the build to show; the local draft is neither read nor written */
+  initialDoc?: BuildDoc;
+  shared?: SharedInfo;
 }
 
 const UNTITLED = "Untitled build";
+
+export type IsolateMode = "hide" | "ghost";
 
 /** the first part of an assembly in tree order */
 function toTemplateFirst(tree: Tree, asmId: string): number | undefined {
@@ -118,7 +134,7 @@ interface MarkerHover {
   w?: number;
 }
 
-export default function Builder3D({ parts, types, library, groups, catalog }: Props) {
+export default function Builder3D({ parts, types, library, groups, catalog, initialDoc, shared }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BuildScene | null>(null);
   const [placed, setPlaced] = useState<Placed[]>([]);
@@ -146,6 +162,39 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
       }
       return next;
     });
+  // ---- isolate: the selection stays, every other part is hidden or made see-through; exit
+  // puts back exactly the looks there were before (not everything Shown)
+  const [isolate, setIsolate] = useState<{ mode: IsolateMode; uids: number[]; prev: Record<number, Look> } | null>(null);
+  /** the selected parts are shown (even if they were hidden before), every other part takes the mode */
+  const isolateLooks = (uids: number[], mode: IsolateMode, all: number[]) => {
+    const keep = new Set(uids);
+    const next: Record<number, Look> = {};
+    for (const u of all) if (!keep.has(u)) next[u] = mode === "hide" ? "hidden" : "ghost";
+    return next;
+  };
+  // read through refs, so the test hook and key handler never act on a stale render
+  const isolateRef = useRef(isolate);
+  const lookRef = useRef(look);
+  useLayoutEffect(() => {
+    isolateRef.current = isolate;
+    lookRef.current = look;
+  });
+  const startIsolate = (mode: IsolateMode, uids: number[] = selected) => {
+    const all = placedRef.current.map((p) => p.uid);
+    if (!uids.length) return;
+    const prev = isolateRef.current ? isolateRef.current.prev : lookRef.current;
+    const next = { mode, uids: [...uids], prev };
+    isolateRef.current = next;
+    setIsolate(next);
+    setLook(isolateLooks(uids, mode, all));
+  };
+  const exitIsolate = () => {
+    const cur = isolateRef.current;
+    if (!cur) return;
+    isolateRef.current = null;
+    setLook(cur.prev);
+    setIsolate(null);
+  };
   /** the shared look of these parts, or null when they differ */
   const lookOf = (uids: number[]): Look | null => {
     const set = new Set(uids.map((u) => look[u] ?? "solid"));
@@ -865,7 +914,16 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
   // ---- saving and sharing: one document format for everything (lib/doc), kept in this
   // browser (lib/store) and shared as links that hold the whole build (lib/share)
   const [buildName, setBuildName] = useState(UNTITLED);
+  /** what the build on screen was last saved as: a local id, or "c:<id>" for the account */
   const [savedId, setSavedId] = useState<string | null>(null);
+  /** for a build in the account: the revision on screen (sent with the next save) */
+  const [cloudRev, setCloudRev] = useState<number | null>(null);
+  const cloudId = savedId?.startsWith(CLOUD_DRAFT) ? savedId.slice(CLOUD_DRAFT.length) : null;
+  const acct = useCloud();
+  const [conflict, setConflict] = useState<BuildSummary | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [shortLink, setShortLink] = useState<{ url: string | null; busy: boolean; error: string | null }>({ url: null, busy: false, error: null });
+  const [reporting, setReporting] = useState(false);
   const [savedJson, setSavedJson] = useState<string | null>(null);
   const [mine, setMine] = useState<SavedBuild[]>([]);
   const [savedList, setSavedList] = useState<SavedBuild[]>([]);
@@ -886,8 +944,9 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     }));
   /** parts lifted out for a move still belong to the build */
   const allParts = useMemo(() => [...placed, ...(pending?.stash ?? [])], [placed, pending]);
-  const docNow = (name = buildName): BuildDoc => serialize(plain(allParts), treeState, look, { name, catalog });
-  const docJson = useMemo(() => JSON.stringify(docNow()), [allParts, treeState, look, buildName, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  // while isolated, a save keeps the looks the build has outside isolate
+  const docNow = (name = buildName): BuildDoc => serialize(plain(allParts), treeState, isolate ? isolate.prev : look, { name, catalog });
+  const docJson = useMemo(() => JSON.stringify(docNow()), [allParts, treeState, look, isolate, buildName, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
   const storeFailed = useRef(false);
   const storeError = (e: unknown) => setNotice(e instanceof StoreError || e instanceof Error ? e.message : "This browser would not save the build. Export it as a file instead.");
   useEffect(() => {
@@ -899,7 +958,7 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     // the build is kept after every change, so a reload loses nothing
     const t = setTimeout(() => {
       try {
-        saveDraft(allParts.length ? (JSON.parse(docJson) as BuildDoc) : null, savedId);
+        saveDraft(allParts.length ? (JSON.parse(docJson) as BuildDoc) : null, savedId, cloudRev);
         storeFailed.current = false;
       } catch (e) {
         if (!storeFailed.current) storeError(e);
@@ -907,11 +966,12 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [docJson, savedId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const status = !allParts.length ? null : savedId && savedJson === docJson ? "Saved" : savedId ? "Unsaved changes" : "Not saved yet";
+  }, [docJson, savedId, cloudRev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clean = !!savedId && savedJson === docJson;
+  const status = !allParts.length ? null : clean ? (cloudId ? "Saved to your account" : "Saved") : savedId ? "Unsaved changes" : "Not saved yet";
 
   /** load a document as the whole build (replacing what is there) */
-  const loadDoc = async (doc: BuildDoc, how: { savedId?: string | null; clean?: boolean; notice?: string; action?: { label: string; run: () => void } } = {}) => {
+  const loadDoc = async (doc: BuildDoc, how: { savedId?: string | null; rev?: number | null; clean?: boolean; notice?: string; action?: { label: string; run: () => void } } = {}) => {
     const { list, skipped } = await docParts(doc, parts);
     const groupOf = new Map<number, number>();
     const made: Placed[] = list.map((x) => {
@@ -946,10 +1006,12 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     treeRef.current = t;
     setTreeState(t);
     setOpen(new Set(t.root.filter((c): c is { asm: string } => "asm" in c).map((c) => `a:${c.asm}`)));
+    setIsolate(null);
     setLook(lk);
     setPlaced(made);
     setBuildName(doc.name || UNTITLED);
     setSavedId(how.savedId ?? null);
+    setCloudRev(how.rev ?? null);
     markSaved.current = !!how.savedId && how.clean !== false;
     setSavedJson(null);
     const miss = skippedNotice(skipped);
@@ -961,6 +1023,7 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     treeRef.current = emptyTree;
     setTreeState(emptyTree);
     setOpen(new Set());
+    setIsolate(null);
     setLook({});
     setPlaced([]);
     setSelected([]);
@@ -968,19 +1031,100 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     setPending(null);
     setBuildName(UNTITLED);
     setSavedId(null);
+    setCloudRev(null);
     setSavedJson(null);
     setConfirmNew(false);
     setNotice(null);
   };
   const newBuild = () => {
-    if (allParts.length && status !== "Saved" && !confirmNew) {
+    if (allParts.length && !clean && !confirmNew) {
       setConfirmNew(true);
       setTimeout(() => setConfirmNew(false), 3000);
       return;
     }
     resetBuild();
   };
+  /** a cloud error the person can act on, as a notice; false when the caller handles it */
+  const cloudNotice = (e: unknown): boolean => {
+    if (e instanceof CloudError && e.code === "terms_required") {
+      window.location.assign("/welcome?next=/assemble");
+      return true;
+    }
+    if (e instanceof CloudError && e.status === 401) {
+      setNotice("You are signed out. Sign in again to save to your account.", { label: "Sign in", run: () => window.location.assign("/sign-in?next=/assemble") });
+      return true;
+    }
+    setNotice(e instanceof CloudError ? e.message : "Something went wrong with your account. Try again.");
+    return true;
+  };
+  /** save the build on screen to the account: a new build, or a new revision of the one open */
+  const saveToCloud = async (how: { rev?: number; asCopy?: string } = {}) => {
+    const name = how.asCopy ?? buildName;
+    const doc = docNow(name);
+    const json = JSON.stringify(doc);
+    setCloudBusy(true);
+    try {
+      const rev = how.rev ?? cloudRev;
+      const s = how.asCopy || !cloudId || rev === null ? await cloud.createBuild({ kind: "build", name, doc }) : await cloud.updateBuild(cloudId, { rev, name, doc });
+      setConflict(null);
+      if (savedId && !cloudId && !how.asCopy) {
+        try {
+          markCloud({ [savedId]: s.id });
+        } catch {
+          // only the "In your account" tag is lost
+        }
+      }
+      setSavedId(CLOUD_DRAFT + s.id);
+      setCloudRev(s.rev);
+      setBuildName(s.name);
+      // the server may tidy the name; what is on screen now is what is saved
+      setSavedJson(s.name === name ? json : JSON.stringify(docNow(s.name)));
+      try {
+        saveDraft(JSON.parse(json) as BuildDoc, CLOUD_DRAFT + s.id, s.rev);
+      } catch {
+        // the draft is a convenience
+      }
+      setNotice(`Saved "${s.name}" to your account.`);
+      void acct.refresh();
+    } catch (e) {
+      if (e instanceof CloudError && e.code === "conflict" && e.data.current) setConflict(e.data.current as BuildSummary);
+      else if (e instanceof CloudError && e.unreachable) {
+        try {
+          saveBuild(name, doc);
+          setNotice("Could not reach your account. Saved in this browser for now.");
+        } catch (err) {
+          storeError(err);
+        }
+      } else if (e instanceof CloudError && e.code === "not_found") {
+        // deleted elsewhere: the next save makes a new one
+        setSavedId(null);
+        setCloudRev(null);
+        setNotice("This build is no longer in your account. Save again to add it as a new build.");
+      } else cloudNotice(e);
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const openCloud = async (b: { id: string; name: string }, how: { keep?: boolean } = {}) => {
+    try {
+      const full = await cloud.getBuild(b.id);
+      const kept = how.keep === false || CLOUD_DRAFT + b.id === savedId ? null : keepCurrent();
+      setDialog(null);
+      setConflict(null);
+      await loadDoc(full.doc, { savedId: CLOUD_DRAFT + full.id, rev: full.rev, notice: `Opened "${full.name}" from your account.${kept ? ` Your previous build is in this browser's list as "${kept}".` : ""}` });
+    } catch (e) {
+      cloudNotice(e);
+    }
+  };
   const saveNow = () => {
+    if (acct.me && !shared) {
+      if (!acct.ready) {
+        window.location.assign("/welcome?next=/assemble");
+        return;
+      }
+      void saveToCloud();
+      return;
+    }
     try {
       const b = saveBuild(buildName, docNow(), savedId ?? undefined);
       setSavedId(b.id);
@@ -993,7 +1137,7 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
   };
   /** before something replaces an unsaved build, keep it in the saved list */
   const keepCurrent = (label?: string): string | null => {
-    if (!allParts.length || status === "Saved") return null;
+    if (!allParts.length || clean) return null;
     try {
       const b = saveBuild(label ?? buildName, docNow(label ?? buildName), label ? undefined : (savedId ?? undefined));
       return b.name;
@@ -1023,7 +1167,9 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     }
   };
   const shareUrlFor = async (doc: BuildDoc) => `${window.location.origin}${window.location.pathname}#${await encodeShare(doc)}`;
+  const shortUrlOf = (shareId: string | null | undefined) => (shareId ? `${window.location.origin}/b/${shareId}` : null);
   const openShare = () => {
+    setShortLink({ url: shortUrlOf(acct.builds.find((b) => b.id === cloudId)?.shareId), busy: false, error: null });
     setShareLink(null);
     setDialog("share");
     shareUrlFor(docNow()).then(setShareLink, () => setNotice("The share link could not be made. Export the build as a file instead."));
@@ -1055,17 +1201,30 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
   };
   useEffect(() => {
     let alive = true;
+    // the share page shows its build and never touches what this browser keeps
+    if (shared && initialDoc) {
+      setMine(loadStore().assemblies);
+      void loadDoc(initialDoc);
+      return;
+    }
     (async () => {
       const st = loadStore();
       setMine(st.assemblies);
-      const shared = await openSharedFromHash();
+      const told = takeNextNotice();
+      const fromHash = await openSharedFromHash();
       if (!alive) return;
-      if (!shared && !new URLSearchParams(window.location.search).get("inspect") && st.draft?.parts.length) {
-        const saved = st.draftOf ? st.builds.find((b) => b.id === st.draftOf) : undefined;
-        // it may have changed since it was saved
-        const clean = !!saved && JSON.stringify(saved.doc) === JSON.stringify(st.draft);
-        await loadDoc(st.draft, { savedId: saved?.id ?? null, clean, notice: "Picked up where you left off.", action: { label: "Start new", run: resetBuild } });
-      }
+      if (!fromHash && !new URLSearchParams(window.location.search).get("inspect") && st.draft?.parts.length) {
+        if (st.draftOf?.startsWith(CLOUD_DRAFT)) {
+          // a build from the account: still that build (and revision) until saved; the
+          // account check below clears it if nobody is signed in any more
+          await loadDoc(st.draft, { savedId: st.draftOf, rev: st.draftRev ?? null, clean: false, notice: told ?? "Picked up where you left off.", action: told ? undefined : { label: "Start new", run: resetBuild } });
+        } else {
+          const saved = st.draftOf ? st.builds.find((b) => b.id === st.draftOf) : undefined;
+          // it may have changed since it was saved
+          const clean = !!saved && JSON.stringify(saved.doc) === JSON.stringify(st.draft);
+          await loadDoc(st.draft, { savedId: saved?.id ?? null, clean, notice: told ?? "Picked up where you left off.", action: told ? undefined : { label: "Start new", run: resetBuild } });
+        }
+      } else if (told) setNotice(told);
       restored.current = true;
     })().catch(() => {
       restored.current = true;
@@ -1077,6 +1236,71 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
       window.removeEventListener("hashchange", onHash);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // signed out (or the session ended) with a build from the account on screen: it is closed,
+  // so it does not stay on a shared computer. It is still in the account.
+  useEffect(() => {
+    if (shared || acct.me !== false || !cloudId) return;
+    clearCloudDraft();
+    resetBuild();
+    setNotice("You are signed out, so the build from your account was closed. It is still in your account.");
+  }, [acct.me, cloudId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a build from the account picked up from the draft: unchanged since it was saved?
+  const checkedDraft = useRef<string | null>(null);
+  useEffect(() => {
+    if (!acct.ready || !cloudId || savedJson !== null || checkedDraft.current === cloudId) return;
+    checkedDraft.current = cloudId;
+    const canon = (x: unknown) => JSON.stringify(x, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+    const here = docJson;
+    cloud.getBuild(cloudId).then(
+      (full) => {
+        if (full.rev === cloudRev && canon(full.doc) === canon(JSON.parse(here))) setSavedJson(here);
+      },
+      () => {},
+    );
+  }, [acct.ready, cloudId, savedJson]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- the share page: copy the build into the visitor's own work
+  const [forking, setForking] = useState(false);
+  const editCopy = () => {
+    if (!shared) return;
+    const doc = docNow();
+    let kept: string | null = null;
+    try {
+      const st = loadStore();
+      if (st.draft?.parts.length) kept = saveBuild("Before opening shared build", st.draft).name;
+      saveDraft(doc, null);
+    } catch (e) {
+      storeError(e);
+      return;
+    }
+    setNextNotice(`Opened a copy of "${shared.name}". It is yours to change.${kept ? ` What you had before is saved as "${kept}" (Open).` : ""}`);
+    window.location.assign("/assemble");
+  };
+  const saveSharedCopy = async () => {
+    if (!shared) return;
+    if (acct.me && !acct.ready) {
+      window.location.assign(`/welcome?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    if (acct.ready) {
+      setForking(true);
+      try {
+        const b = await cloud.fork(shared.shareId);
+        setNotice(`Saved "${b.name}" to your account. Open it from the build tool.`, { label: "Go to the build tool", run: () => window.location.assign("/assemble") });
+      } catch (e) {
+        cloudNotice(e);
+      }
+      setForking(false);
+      return;
+    }
+    try {
+      const b = saveBuild(shared.name, docNow(shared.name));
+      setNotice(`Saved "${b.name}" in this browser. Open it from the build tool.`, { label: "Go to the build tool", run: () => window.location.assign("/assemble") });
+    } catch (e) {
+      storeError(e);
+    }
+  };
 
   /** keep the selected assembly for reuse: it shows in the tray under My assemblies */
   const saveSelAssembly = () => {
@@ -1093,15 +1317,42 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
       catalog,
       rebase: new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).elements,
     });
-    try {
-      const b = saveAssembly(tree.asms[selAsm].name, doc);
-      setMine(loadStore().assemblies);
-      setNotice(`Saved "${b.name}" to My assemblies. It is in the tray under Assemblies.`);
-    } catch (e) {
-      storeError(e);
+    const keepHere = () => {
+      try {
+        const b = saveAssembly(tree.asms[selAsm].name, doc);
+        setMine(loadStore().assemblies);
+        return b;
+      } catch (e) {
+        storeError(e);
+        return null;
+      }
+    };
+    if (acct.ready && !shared) {
+      cloud.createBuild({ kind: "assembly", name: tree.asms[selAsm].name, doc }).then(
+        (b) => {
+          void acct.refresh();
+          setNotice(`Saved "${b.name}" to My assemblies in your account. It is in the tray under Assemblies.`);
+        },
+        (e) => {
+          if (e instanceof CloudError && e.unreachable) {
+            if (keepHere()) setNotice("Could not reach your account. Saved in this browser for now.");
+          } else cloudNotice(e);
+        },
+      );
+      return;
     }
+    const b = keepHere();
+    if (b) setNotice(`Saved "${b.name}" to My assemblies. It is in the tray under Assemblies.`);
   };
-  const library2 = useMemo(() => [...library, ...mine.map((b): LibEntry => ({ id: b.id, tier: "mine", doc: b.doc }))], [library, mine]);
+  // My assemblies: the account's first, then this browser's (minus those already uploaded)
+  const library2 = useMemo(
+    () => [
+      ...library,
+      ...acct.assemblies.map((a): LibEntry => ({ id: CLOUD_DRAFT + a.summary.id, tier: "mine", doc: a.doc })),
+      ...mine.filter((b) => !(acct.ready && b.cloud)).map((b): LibEntry => ({ id: b.id, tier: "mine", doc: b.doc })),
+    ],
+    [library, mine, acct.assemblies, acct.ready],
+  );
 
   // ---- the tree rows
   const treeParts = useMemo(() => placed.map((p) => ({ uid: p.uid, partId: p.partId, custom: p.custom?.length })), [placed]);
@@ -1153,7 +1404,10 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      if (e.key === "Escape") cancelPending();
+      if (e.key === "Escape") {
+        if (!pendingRef.current && isolate) exitIsolate();
+        cancelPending();
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selected.length && !pending) remove();
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "g" && !pending) {
@@ -1239,6 +1493,16 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
           raw: e.doc.parts.map((d) => ({ part: d.p, matrix: [...d.m, 0, 0, 0, 1] })),
         })),
       store: () => loadStore(),
+      isolate: (mode, uids) => (mode ? startIsolate(mode, uids ?? selected) : exitIsolate()),
+      isolateState: isolate ? { mode: isolate.mode, uids: isolate.uids, prev: isolate.prev } : null,
+      cloud: () => ({
+        user: acct.me ? { id: acct.me.id, email: acct.me.email, displayName: acct.me.displayName, termsAccepted: acct.me.termsAccepted } : null,
+        builds: acct.builds,
+        assemblies: acct.assemblies.map((a) => a.summary),
+        savedCloudId: cloudId,
+        rev: cloudRev,
+        status,
+      }),
     });
   });
 
@@ -1296,6 +1560,9 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem]" data-testid="builder">
       {/* scene */}
       <div className="order-1 min-w-0 lg:order-2">
+        {shared ? (
+          <ShareBanner info={shared} onEditCopy={editCopy} onSaveCopy={() => void saveSharedCopy()} onReport={() => setReporting(true)} saving={forking} />
+        ) : (
         <BuildBar
           name={buildName}
           onRename={(n) => setBuildName(n.trim().replace(/\s+/g, " ").slice(0, 80) || UNTITLED)}
@@ -1305,8 +1572,9 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
           onShare={openShare}
           onNew={newBuild}
           confirmNew={confirmNew}
-          empty={!allParts.length}
+          empty={!allParts.length || cloudBusy}
         />
+        )}
         <div
           ref={holder}
           data-testid="build-canvas"
@@ -1360,6 +1628,7 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
                 cancelPending();
                 setTreeState(emptyTree);
                 setOpen(new Set());
+                setIsolate(null);
                 setLook({});
                 setPlaced([]);
                 setSelected([]);
@@ -1371,6 +1640,34 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
               <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
               {confirmClear ? "Click again to clear" : "Clear build"}
             </button>
+          )}
+          {isolate && (
+            <div className="absolute inset-x-2 bottom-2 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#15171c]/90 px-2 py-1.5 text-sm text-white/80" data-testid="isolate-bar">
+              <span className="whitespace-nowrap">
+                Isolated: {isolate.uids.length} {isolate.uids.length === 1 ? "part" : "parts"}
+              </span>
+              <span role="group" aria-label="The rest" className="inline-flex overflow-hidden rounded-md border border-white/15 text-xs">
+                {(
+                  [
+                    ["hide", "Hidden"],
+                    ["ghost", "See-through"],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    aria-pressed={isolate.mode === m}
+                    className={`px-2 py-1 ${isolate.mode === m ? "bg-[#4659BD] text-white" : "text-white/60 hover:bg-white/10"} ${m === "ghost" ? "border-l border-white/15" : ""}`}
+                    onClick={() => startIsolate(m, isolate.uids)}
+                    data-testid={`isolate-bar-${m}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+              <button className="rounded-md border border-white/25 px-2 py-1 text-xs font-medium text-white hover:border-white/60" onClick={exitIsolate} data-testid="isolate-exit">
+                Exit isolate
+              </button>
+            </div>
           )}
           {checking && <div className="absolute bottom-2 right-2 z-10 rounded bg-black/50 px-2 py-1 text-xs text-white/60">Checking fit...</div>}
         </div>
@@ -1448,6 +1745,10 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
         onPickPart={pickTray}
         onPickAssembly={(e) => void pickAssembly(e)}
         onDeleteMine={(e) => {
+          if (e.id.startsWith(CLOUD_DRAFT)) {
+            cloud.deleteBuild(e.id.slice(CLOUD_DRAFT.length)).then(() => acct.refresh(), cloudNotice);
+            return;
+          }
           try {
             deleteAssembly(e.id);
           } catch (err) {
@@ -1482,9 +1783,119 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
           onExport={(b) => exportDoc(b.doc)}
           onImport={(f) => void importFile(f)}
           onClose={() => setDialog(null)}
+          cloud={acct.ready ? acct.builds : null}
+          cloudLoading={acct.loading}
+          onCloudOpen={(b) => void openCloud(b)}
+          onCloudRename={(b, name) => {
+            if (!name.trim()) return;
+            cloud.updateBuild(b.id, { rev: b.rev, name }).then(
+              (s) => {
+                if (s.id === cloudId) {
+                  setBuildName(s.name);
+                  setCloudRev(s.rev);
+                }
+                void acct.refresh();
+              },
+              (e) => (e instanceof CloudError && e.code === "conflict" ? (setNotice("That build changed somewhere else. The list is refreshed; try again."), void acct.refresh()) : cloudNotice(e)),
+            );
+          }}
+          onCloudDelete={(b) => {
+            cloud.deleteBuild(b.id).then(() => {
+              if (b.id === cloudId) {
+                setSavedId(null);
+                setCloudRev(null);
+              }
+              void acct.refresh();
+            }, cloudNotice);
+          }}
+          onAddToAccount={(b) =>
+            void acct.upload([b], () => "build").then((r) => {
+              setSavedList(loadStore().builds);
+              setNotice(r.failed.length ? `"${b.name}" was not added: ${r.failed[0].reason}` : `Added "${b.name}" to your account.`);
+            })
+          }
+          onAddAll={() => {
+            const todo = loadStore().builds.filter((b) => !b.cloud);
+            void acct.upload(todo, () => "build").then((r) => {
+              setSavedList(loadStore().builds);
+              setNotice(`Added ${r.ok} of ${todo.length} builds to your account.${r.failed.length ? ` Not added: ${r.failed.map((f) => `${f.name} (${f.reason})`).join("; ")}` : ""}`);
+            });
+          }}
         />
       )}
-      {dialog === "share" && <ShareDialog url={shareLink} limit={LINK_LIMIT} onExport={() => exportDoc(docNow())} onClose={() => setDialog(null)} />}
+      {dialog === "share" && (
+        <ShareDialog
+          url={shareLink}
+          limit={LINK_LIMIT}
+          onExport={() => exportDoc(docNow())}
+          onClose={() => setDialog(null)}
+          short={
+            shared
+              ? undefined
+              : ((): ShortLink => {
+                  if (!acct.me) return { state: "signed-out" };
+                  if (!acct.ready) return { state: "terms" };
+                  if (!cloudId) return { state: "unsaved", dirty: !clean };
+                  return { state: "ready", ...shortLink, dirty: !clean };
+                })()
+          }
+          onSaveFirst={() => void saveToCloud()}
+          onMakeShort={async () => {
+            if (!cloudId) return;
+            setShortLink((c) => ({ ...c, busy: true, error: null }));
+            try {
+              const r = await cloud.share(cloudId);
+              setShortLink({ url: r.url, busy: false, error: null });
+              void acct.refresh();
+            } catch (e) {
+              setShortLink({ url: null, busy: false, error: e instanceof CloudError ? e.message : "The short link could not be made. Try again." });
+            }
+          }}
+          onStopShort={async () => {
+            if (!cloudId) return;
+            setShortLink((c) => ({ ...c, busy: true, error: null }));
+            try {
+              await cloud.stopSharing(cloudId);
+              setShortLink({ url: null, busy: false, error: null });
+              void acct.refresh();
+            } catch (e) {
+              setShortLink((c) => ({ ...c, busy: false, error: e instanceof CloudError ? e.message : "Sharing could not be stopped. Try again." }));
+            }
+          }}
+        />
+      )}
+      {conflict && (
+        <ConflictDialog
+          name={buildName}
+          at={conflict.updatedAt}
+          busy={cloudBusy}
+          onKeepMine={() => void saveToCloud({ rev: conflict.rev })}
+          onOpenOther={() => {
+            try {
+              const mineName = `My version of ${buildName}`.slice(0, 80);
+              saveBuild(mineName, docNow(mineName));
+            } catch (e) {
+              storeError(e);
+              return;
+            }
+            void openCloud(conflict, { keep: false });
+          }}
+          onSaveCopy={() => void saveToCloud({ asCopy: `${buildName} (copy)`.slice(0, 80) })}
+          onClose={() => setConflict(null)}
+        />
+      )}
+      {acct.migrate && !shared && (
+        <MigrateDialog
+          builds={acct.migrate.builds}
+          assemblies={acct.migrate.assemblies}
+          onUpload={(items) => acct.upload(items, (b) => (acct.migrate!.assemblies.includes(b) ? "assembly" : "build"))}
+          onClose={(c) => {
+            acct.closeMigrate(c);
+            setMine(loadStore().assemblies);
+          }}
+        />
+      )}
+      {reporting && shared && <ReportDialog shareId={shared.shareId} onClose={() => setReporting(false)} />}
 
       {/* panel */}
       <div className="order-3 min-w-0 space-y-4 text-sm" data-testid="panel">
@@ -1506,6 +1917,10 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
           onReAdjust={reAdjust}
           look={lookOf(selected)}
           onLook={(lk) => applyLook(selected, lk)}
+          canIsolate={selected.length > 0 && selected.length < placed.length}
+          isolateMode={isolate?.mode ?? null}
+          onIsolate={(m) => startIsolate(m)}
+          onExitIsolate={exitIsolate}
           onMove={startMove}
           onDelete={remove}
           parts={parts}
@@ -1549,7 +1964,10 @@ export default function Builder3D({ parts, types, library, groups, catalog }: Pr
             setSelected(uids);
           }}
           anyLook={placed.some((p) => look[p.uid])}
-          onShowAll={() => setLook({})}
+          onShowAll={() => {
+            setIsolate(null);
+            setLook({});
+          }}
           pinsNeeded={pinsNeeded.length}
           onAddPins={addPins}
           onDownload={download}

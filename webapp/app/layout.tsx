@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
+import { AccountButton } from "@/components/account/AccountButton";
+import { NavMenu } from "@/components/NavMenu";
 import "./globals.css";
 
 const roboto = Roboto({
@@ -54,37 +56,8 @@ export default function RootLayout({
               priority
             />
           </Link>
-          <nav className="ml-auto flex items-center gap-3 overflow-x-auto whitespace-nowrap text-sm text-white/60 sm:gap-4">
-            <Link href="/build/planetary_stage" className="hover:text-white">
-              Planetary
-            </Link>
-            <Link href="/build/crank" className="hover:text-white">
-              Crank
-            </Link>
-            <Link href="/build/fan" className="hover:text-white">
-              Fan
-            </Link>
-            <Link href="/parts" className="hover:text-white">
-              Parts
-            </Link>
-            <Link href="/plates" className="hover:text-white">
-              Plates
-            </Link>
-            <Link href="/shaft" className="hover:text-white">
-              Shafts
-            </Link>
-            <Link href="/assemble" className="hover:text-white">
-              Build
-            </Link>
-            <a
-              href="https://github.com/gearfinity/gearfinity"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-white"
-            >
-              GitHub
-            </a>
-          </nav>
+          <NavMenu />
+          <AccountButton />
         </header>
         {children}
         <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-white/50">

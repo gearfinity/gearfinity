@@ -26,6 +26,12 @@ interface SelectionPanelProps {
   onReAdjust: (which: number, rot: number) => void;
   look: Look | null;
   onLook: (lk: Look) => void;
+  /** some but not all parts are selected */
+  canIsolate: boolean;
+  /** how the rest is shown while isolated, or null */
+  isolateMode: "hide" | "ghost" | null;
+  onIsolate: (mode: "hide" | "ghost") => void;
+  onExitIsolate: () => void;
   onMove: () => void;
   onDelete: () => void;
   parts: Record<string, TrayPart>;
@@ -40,7 +46,7 @@ interface SelectionPanelProps {
 }
 
 export function SelectionPanel(props: SelectionPanelProps) {
-  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, onSaveAssembly, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy } = props;
+  const { label, hint, canGroup, onGroup, asmSelected, onUngroup, onRename, onSaveAssembly, moveTargets, onMoveInto, single, selected, adjust, adjustInfo, onReAdjust, look, onLook, canIsolate, isolateMode, onIsolate, onExitIsolate, onMove, onDelete, parts, swapChoices, onSwap, template, limits, lenText, onLenText, onApplyLength, busy } = props;
   return (
     <section className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="selection">
       <h2 className="text-xs uppercase tracking-wide text-white/40">Selected</h2>
@@ -62,6 +68,24 @@ export function SelectionPanel(props: SelectionPanelProps) {
             </div>
           )}
           <LookSwitch value={look} onChange={onLook} className="mt-3" testid="look" />
+          {(canIsolate || isolateMode) && (
+            <div className="mt-3" data-testid="isolate">
+              <div className="text-xs text-white/50">Isolate: show only the selection, and the rest</div>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <button className={`${btn} ${isolateMode === "hide" ? "border-white/60 text-white" : ""}`} disabled={!canIsolate} onClick={() => onIsolate("hide")} data-testid="isolate-hide">
+                  Hide the rest
+                </button>
+                <button className={`${btn} ${isolateMode === "ghost" ? "border-white/60 text-white" : ""}`} disabled={!canIsolate} onClick={() => onIsolate("ghost")} data-testid="isolate-ghost">
+                  Make the rest see-through
+                </button>
+                {isolateMode && (
+                  <button className={btn} onClick={onExitIsolate} data-testid="isolate-exit-panel">
+                    Exit isolate
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <button className={btn} onClick={onMove} data-testid="move">
               Move

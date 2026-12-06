@@ -43,6 +43,16 @@ export interface BuildDoc {
   parts: DocPart[];
   /** every u appears exactly once */
   tree: TplNode[];
+  /** running the build (optional, no version bump: older clients ignore it): the input part u,
+   *  its body id (a printed core's "sun"), and the unit direction it turns (3 dp). Written only
+   *  once the user has picked an input or reversed, and by the library for its modules. */
+  run?: DocRun;
+}
+
+export interface DocRun {
+  i: number;
+  b?: string;
+  w?: number[];
 }
 
 /** A placed part as the build tool holds it, without `three`: `matrix` is the 16
@@ -79,7 +89,15 @@ export function serialize(
   placed: PlainPart[],
   tree: BuildTree,
   look: Record<number, string>,
-  meta: { name: string; gf?: "build" | "assembly"; catalog?: string; asmId?: string | null; rebase?: ArrayLike<number> },
+  meta: {
+    name: string;
+    gf?: "build" | "assembly";
+    catalog?: string;
+    asmId?: string | null;
+    rebase?: ArrayLike<number>;
+    /** the run input the user picked (by uid) and/or the direction it turns; omitted = no hint */
+    run?: { uid: number; body?: string; w?: number[] } | null;
+  },
 ): BuildDoc {
   const byUid = new Map(placed.map((p) => [p.uid, p]));
   const t = reconcile(tree, placed.map((p) => p.uid));
@@ -103,6 +121,20 @@ export function serialize(
   });
   const doc: BuildDoc = { gf: meta.gf ?? "build", v: DOC_VERSION, name: cleanName(meta.name) || "Untitled build", parts, tree: tpl };
   if (meta.catalog) doc.catalog = meta.catalog;
+  if (meta.run) {
+    const i = order.indexOf(meta.run.uid);
+    if (i >= 0) {
+      const run: DocRun = { i: i + 1 };
+      if (meta.run.body) run.b = meta.run.body;
+      if (meta.run.w && meta.run.w.length === 3 && meta.run.w.every(Number.isFinite)) {
+        let w = meta.run.w;
+        if (inv) w = [0, 1, 2].map((r) => inv[r] * w[0] + inv[4 + r] * w[1] + inv[8 + r] * w[2]);
+        const n = Math.hypot(w[0], w[1], w[2]);
+        if (n > 0) run.w = w.map((x) => Math.round((x / n) * 1000) / 1000 || 0);
+      }
+      doc.run = run;
+    }
+  }
   return doc;
 }
 
@@ -195,6 +227,12 @@ export function parseDoc(input: unknown): BuildDoc {
   };
   check(doc.tree, 0);
   if (met.size !== us.size) throw new DocError(`${us.size - met.size} parts are missing from the assembly tree.`);
+  if (doc.run !== undefined) {
+    const r: unknown = doc.run;
+    if (!isObj(r) || !Number.isInteger(r.i) || !us.has(r.i as number)) throw new DocError("The build's run setting names a part the build does not have.");
+    if (r.b !== undefined && (typeof r.b !== "string" || r.b.length > 12 || !/^[A-Za-z0-9_-]+$/.test(r.b))) throw new DocError("The build's run setting has a bad body name.");
+    if (r.w !== undefined && !nums(r.w, 3)) throw new DocError("The build's run setting has a bad direction.");
+  }
   return doc;
 }
 

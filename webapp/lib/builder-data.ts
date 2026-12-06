@@ -1,8 +1,6 @@
 import "server-only";
-// What the build tool needs from data/, for server code that runs at request time (the build
-// routes and, from item 12, the /b/[shareId] share page). A copy of the loader in
-// app/assemble/page.tsx: that page is not edited while Phase 2-3 work is in flight there.
-// TODO(phase 4 item 11/12): make app/assemble/page.tsx call loadBuilderProps() and delete its copy.
+// What the build tool needs from data/, for server code: the build routes, the /b/[shareId]
+// share page, and /assemble (read at build time there, so it stays static).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LibEntry, TrayPart } from "@/components/Builder3D";
@@ -10,11 +8,12 @@ import type { ConnectorDef, ConnectorType } from "@/lib/build3d";
 import { catalog, GROUP_ORDER } from "@/lib/catalog";
 import { partColor, renderHex } from "@/lib/config";
 import { parseCsv } from "@/lib/csv";
+import type { MechFile, MechPart } from "@/lib/mech";
 
 interface ConnectorsFile {
   version?: number;
   types: Record<string, ConnectorType>;
-  parts: Record<string, { id: string; file: string; bbox: number[][]; connectors: ConnectorDef[] }>;
+  parts: Record<string, { id: string; file: string; mesh?: string; bbox: number[][]; connectors: ConnectorDef[] }>;
 }
 interface LibraryFile {
   assemblies: LibEntry[];
@@ -26,12 +25,26 @@ function load<T>(name: string): T {
 
 const round = (a: number[]) => a.map((n) => Math.round(n * 1000) / 1000);
 
+/** A tray part with its build mesh: the file the builder shows and collides (print supports
+ *  removed, data/bodies.json), or null when that is the print file itself. */
+export type TrayPartWithMesh = TrayPart & { mesh?: string | null };
+
 export interface BuilderProps {
-  parts: Record<string, TrayPart>;
+  parts: Record<string, TrayPartWithMesh>;
   types: Record<string, ConnectorType>;
   library: LibEntry[];
   groups: string[];
   catalog?: string;
+  /** how each part moves when the build runs (data/mech.json); absent when it was not generated */
+  mech?: Record<string, MechPart>;
+}
+
+function loadMech(): Record<string, MechPart> | undefined {
+  try {
+    return load<MechFile>("mech.json").parts;
+  } catch {
+    return undefined;
+  }
 }
 
 let propsCache: BuilderProps | null = null;
@@ -40,7 +53,7 @@ export function loadBuilderProps(): BuilderProps {
   if (propsCache) return propsCache;
   const cf = load<ConnectorsFile>("connectors.json");
   const library: LibEntry[] = load<LibraryFile>("assemblies.json").assemblies.map((e) => ({ id: e.id, tier: e.tier, doc: e.doc }));
-  const parts: Record<string, TrayPart> = {};
+  const parts: Record<string, TrayPartWithMesh> = {};
   const add = (id: string, name: string, group: string, file: string | null) => {
     const found = cf.parts[id];
     parts[id] = {
@@ -48,6 +61,7 @@ export function loadBuilderProps(): BuilderProps {
       name,
       group,
       file: file ?? found?.file ?? null,
+      mesh: found?.mesh ?? null,
       color: renderHex(partColor(id) ?? "grey"),
       bbox: found?.bbox ?? [[0, 0, 0], [0, 0, 0]],
       connectors: (found?.connectors ?? []).map((c) => ({
@@ -70,7 +84,7 @@ export function loadBuilderProps(): BuilderProps {
   for (const id of Object.keys(cf.parts)) if (!parts[id]) add(id, id, "Other", cf.parts[id].file);
   const used = new Set(Object.values(parts).filter((p) => p.file).map((p) => p.group));
   const groups = GROUP_ORDER.filter((g) => used.has(g));
-  propsCache = { parts, types: cf.types, library, groups, catalog: cf.version ? `connectors-v${cf.version}` : undefined };
+  propsCache = { parts, types: cf.types, library, groups, catalog: cf.version ? `connectors-v${cf.version}` : undefined, mech: loadMech() };
   return propsCache;
 }
 

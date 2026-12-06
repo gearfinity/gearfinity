@@ -334,6 +334,7 @@ export function cleanDisplayName(d: unknown): string | null {
   if (d === null) return null;
   if (typeof d !== "string") throw new ApiError(422, "bad_name", "The display name must be text.");
   const s = d.normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (s.length > 40) throw new ApiError(422, "name_too_long", "A display name has at most 40 characters.");
   return s === "" ? null : s;
 }
 

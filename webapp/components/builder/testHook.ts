@@ -35,6 +35,11 @@ export interface TestHookContext {
   shareUrl: () => Promise<string>;
   library: () => { id: string; tier: string; name: string; parts: number; top: string[]; raw: { part: string; matrix: number[] }[] }[];
   store: () => unknown;
+  /** isolate the given parts (default: the selection) with the rest hidden or see-through; null exits */
+  isolate: (mode: "hide" | "ghost" | null, uids?: number[]) => void;
+  isolateState: { mode: "hide" | "ghost"; uids: number[]; prev: Record<number, Look> } | null;
+  /** the account side: who is signed in, their builds, and the account build on screen */
+  cloud: () => unknown;
 }
 
 export function makeTestHook(c: TestHookContext) {
@@ -56,6 +61,7 @@ export function makeTestHook(c: TestHookContext) {
       look: c.look,
       checking: c.checking,
       selected: c.selected,
+      isolate: c.isolateState,
       pending: c.pending ? c.pending.item.label : null,
       adjust: c.adjust ? { which: c.adjust.which, rot: c.adjust.rot } : null,
       hoverMarker: c.hoverMarker,
@@ -98,6 +104,8 @@ export function makeTestHook(c: TestHookContext) {
     shareUrl: c.shareUrl,
     library: c.library,
     store: c.store,
+    isolate: c.isolate,
+    cloud: c.cloud,
     expandAll: c.expandAll,
     collapseAll: c.collapseAll,
     group: c.group,
