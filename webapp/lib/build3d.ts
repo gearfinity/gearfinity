@@ -527,6 +527,132 @@ export function optionsFor(c: Candidate, which: number, item: PendingItem, types
   return mateOptions(c.target, ic.def, types, `${c.target.partId}:${c.target.def.id}|${ic.key}`);
 }
 
+// ---- hole patterns that line up across a turning joint ----
+/** How a joint that can turn about its axis is offered: the turns at which the pin patterns of
+ *  the two faces it brings together coincide, or why there are none. */
+export interface PlaceOptions {
+  /** item frames, in the order R steps through them */
+  frames: THREE.Matrix4[];
+  /** "aligned": frames are the turns where facing hole patterns coincide; "none": the faces
+   *  have patterns but no turn lines them up (frames are the joint's plain turns); "n/a": no
+   *  patterns face each other here (plain turns) */
+  align: "aligned" | "none" | "n/a";
+}
+
+/** facing pattern planes this far apart still count as meeting; the item is slid along the
+ *  axis to close the gap, as long as the joint it hangs on still holds */
+const GAP_TOL = 1.0;
+const LINE_TOL = 0.6;
+
+/** Does a part's free spin (Placed.spin / PendingPart.spin, part frame) turn about this line? */
+function spinsAbout(spin: Spin | undefined, m: THREE.Matrix4, o: THREE.Vector3, d: THREE.Vector3): boolean {
+  if (!spin) return false;
+  const so = spin.origin.clone().applyMatrix4(m);
+  const sd = spin.dir.clone().transformDirection(m);
+  if (Math.abs(sd.dot(d)) < 0.985) return false;
+  const v = so.sub(o);
+  return v.addScaledVector(d, -v.dot(d)).length() < LINE_TOL;
+}
+
+/**
+ * The placements of `item` on `cand` (through item connector `which`) where it also lines up
+ * every pin pattern it brings face to face with a free pattern of the build. The joint may turn
+ * freely (a round end, or a part on either side that spins about the axis: a fan prop, a crank)
+ * or only in its keyed steps; aligned turns are kept to those steps. Pattern joints themselves
+ * (pattern on pattern) are already aligned and come back as "n/a".
+ */
+export function placeOptions(cur: Placed[], item: PendingItem, cand: Candidate, which: number, types: Record<string, ConnectorType>): PlaceOptions {
+  const plain = optionsFor(cand, which, item, types);
+  const t = cand.target;
+  const ic = item.conns[cand.conns[which % cand.conns.length]];
+  if (!plain.length || t.def.gender === "neutral") return { frames: plain, align: "n/a" };
+  const F0 = plain[0];
+  const axis = t.axis.clone().normalize();
+  const origin = t.pos.clone();
+  const host = cur.find((p) => p.uid === t.owner);
+  const mover = item.parts[ic.part];
+  const free =
+    t.def.steps === 0 ||
+    ic.def.steps === 0 ||
+    (!!host && spinsAbout(host.spin, host.matrix, origin, axis)) ||
+    (!!mover && spinsAbout(mover.spin, F0.clone().multiply(mover.local), origin, axis));
+  const n = Math.max(t.def.steps, ic.def.steps, 1);
+  const step = free ? 0 : (2 * Math.PI) / n;
+
+  const { used } = findMates(cur, types);
+  const buildPats = cur.flatMap((p) => worldConnectors(p)).filter((w) => w.points && w.def.gender === "neutral" && !used.has(connKey(w.owner, w.def.id)) && Math.abs(w.axis.dot(axis)) > 0.985);
+  const itemPats = item.conns.filter((c) => c.def.points && c.def.gender === "neutral").map((c) => toWorld(c.def, F0)).filter((w) => Math.abs(w.axis.dot(axis)) > 0.985);
+  // a frame square to the axis, for angles about it
+  const u = new THREE.Vector3().setFromMatrixColumn(basis(new THREE.Vector3(1, 0, 0), axis), 0);
+  const v = new THREE.Vector3().crossVectors(axis, u);
+  const polar = (p: THREE.Vector3) => {
+    const d = p.clone().sub(origin);
+    const x = d.dot(u), y = d.dot(v);
+    return { r: Math.hypot(x, y), a: Math.atan2(y, x), h: d.dot(axis), x, y };
+  };
+  const norm = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  let facing = false;
+  const found: { phi: number; count: number; gap: number }[] = [];
+  const tip = t.def.stop === "tip" || ic.def.stop === "tip";
+  const hold = t.def.type === "shaft5" ? (tip ? TIP_TOL : POS_TOL) : POS_TOL;
+  for (const I of itemPats) {
+    for (const B of buildPats) {
+      if (I.def.type !== B.def.type || I.axis.dot(B.axis) > OPPOSED) continue;
+      const pi = I.points!.map(polar), pb = B.points!.map(polar);
+      const hi = pi.reduce((s, p) => s + p.h, 0) / pi.length, hb = pb.reduce((s, p) => s + p.h, 0) / pb.length;
+      const gap = hb - hi;
+      if (Math.abs(gap) > GAP_TOL) continue;
+      facing = true;
+      // slide no further than the joint allows, and close enough for the holes to meet
+      const slid = Math.sign(gap) * Math.min(Math.abs(gap), hold - 0.1);
+      if (Math.abs(gap - slid) > POINT_TOL - 0.1) continue;
+      const need = Math.max(2, Math.min(3, pi.length, pb.length));
+      for (const p of pi) {
+        for (const q of pb) {
+          if (p.r < 1 || Math.abs(p.r - q.r) > POINT_TOL) continue;
+          const phi = norm(q.a - p.a);
+          if (found.some((f) => Math.abs(f.phi - phi) < 0.005 || Math.abs(Math.abs(f.phi - phi) - 2 * Math.PI) < 0.005)) continue;
+          const c = Math.cos(phi), s = Math.sin(phi);
+          let count = 0;
+          for (const m of pi) {
+            const x = c * m.x - s * m.y, y = s * m.x + c * m.y;
+            if (pb.some((k) => Math.hypot(k.x - x, k.y - y) < POINT_TOL)) count++;
+          }
+          if (count >= need) found.push({ phi, count, gap: slid });
+        }
+      }
+    }
+  }
+  if (!facing) return { frames: plain, align: "n/a" };
+  const rMax = Math.max(1, ...itemPats.flatMap((w) => w.points!.map((p) => polar(p).r)));
+  // a keyed shaft end only turns in its steps; when no step lines the holes up, the shaft
+  // still turns with whatever carries it (a carrier, a crank), so the holes win and the key
+  // is left for that part to meet, as in an assembled gearbox
+  const keyed = found.filter((f) => {
+    if (!step) return true;
+    const k = Math.round(f.phi / step);
+    return Math.abs(f.phi - k * step) * rMax < POINT_TOL;
+  });
+  const ok = keyed.length || t.def.type !== "shaft5" ? keyed : found;
+  if (!ok.length) return { frames: plain, align: "none" };
+  const best = Math.max(...ok.map((f) => f.count));
+  // nearest turn first, then on round the axis
+  const off = (a: number) => Math.min(a, 2 * Math.PI - a);
+  const start = ok.filter((f) => f.count === best).reduce((m, f) => (off(f.phi) < off(m.phi) - 1e-6 ? f : m)).phi;
+  const frames = ok
+    .filter((f) => f.count === best)
+    .sort((a, b) => norm(a.phi - start) - norm(b.phi - start))
+    .map((f) => {
+      const slide = origin.clone().addScaledVector(axis, f.gap);
+      const turn = new THREE.Matrix4()
+        .makeTranslation(slide.x, slide.y, slide.z)
+        .multiply(new THREE.Matrix4().makeRotationAxis(axis, f.phi))
+        .multiply(new THREE.Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z));
+      return turn.multiply(F0);
+    });
+  return { frames, align: "aligned" };
+}
+
 // ---- parts that can stand in for each other ----
 /** Family code of a part ID: the letters before the first digit ("DS5O" -> "DS", "PGC5MT" -> "PGC"). */
 export function familyOf(id: string): string {
@@ -602,6 +728,10 @@ export interface Fit {
   score: number;
   /** each item part's final matrix (part frame -> build frame), in item order, after its spin settles */
   matrices: THREE.Matrix4[];
+  /** whether `rot` counts through the turns where hole patterns line up (placeOptions) */
+  align?: PlaceOptions["align"];
+  /** how many turns R steps through */
+  turns?: number;
 }
 
 /** The parts the item becomes at `frame`: uids and groups stand in for the real ones
@@ -632,15 +762,18 @@ export function bestFit(
   let best: Fit | null = null;
   let tried = 0;
   for (let which = 0; which < cand.conns.length && tried < limit; which++) {
-    const opts = optionsFor(cand, which, item, types);
+    const po = placeOptions(cur, item, cand, which, types);
+    const opts = po.frames;
     for (let rot = 0; rot < opts.length && tried < limit; rot++, tried++) {
       const made = itemAt(item, opts[rot]);
       const mine = new Set(made.map((m) => m.uid));
       const next = settleSpin([...cur, ...made], mine);
       const inc = next.filter((m) => mine.has(m.uid));
-      const score = crossMates(next.filter((m) => !mine.has(m.uid)), inc, types);
-      if (!best || score > best.score) best = { which, rot, frame: opts[rot], score, matrices: inc.map((m) => m.matrix) };
+      // lined-up holes win over any plain turn
+      const score = crossMates(next.filter((m) => !mine.has(m.uid)), inc, types) + (po.align === "aligned" ? 1000 : 0);
+      if (!best || score > best.score) best = { which, rot, frame: opts[rot], score, matrices: inc.map((m) => m.matrix), align: po.align, turns: opts.length };
     }
   }
+  if (best && best.score >= 1000) best.score -= 1000;
   return best;
 }

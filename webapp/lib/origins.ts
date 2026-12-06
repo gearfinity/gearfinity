@@ -1,8 +1,10 @@
 // Host lists. No secrets: importable by client and server code.
 export const PROD_HOSTS = ["gearfinity.xyz", "app.gearfinity.xyz"];
 export const PREVIEW_ALIAS = "gf-app-preview.vercel.app";
+/** The staging site: its own Vercel project (gearfinity-stage), own database, hidden from search. */
+export const STAGE_HOST = "stage.gearfinity.xyz";
 /** Origins registered as Google redirect origins. The Google button shows only on these. */
-export const GOOGLE_HOSTS = [...PROD_HOSTS, PREVIEW_ALIAS];
+export const GOOGLE_HOSTS = [...PROD_HOSTS, STAGE_HOST, PREVIEW_ALIAS];
 
 /** The `next` parameter of /sign-in, used only when it is a same-site path: starts with exactly
  *  one "/", has no "//" and no backslash. Anything else falls back to `fallback`. */

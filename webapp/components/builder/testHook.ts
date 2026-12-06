@@ -17,6 +17,10 @@ export interface TestHookContext {
   selected: number[];
   pending: Pending | null;
   adjust: Adjust | null;
+  adjustInfo: { turns: number; ends: number; align: "aligned" | "none" | "n/a" } | null;
+  /** missing pins on the joint just made, and in the whole build */
+  jointPins: number;
+  pinsNeeded: number;
   tree: BuildTree;
   open: Set<string>;
   hoverMarker: number | null;
@@ -87,7 +91,9 @@ export function makeTestHook(c: TestHookContext) {
       isolate: c.isolateState,
       run: { ...c.runState, theta: s?.runTheta() ?? 0, running: !!s?.running },
       pending: c.pending ? c.pending.item.label : null,
-      adjust: c.adjust ? { which: c.adjust.which, rot: c.adjust.rot } : null,
+      adjust: c.adjust ? { which: c.adjust.which, rot: c.adjust.rot, uids: c.adjust.uids, ...(c.adjustInfo ?? {}) } : null,
+      jointPins: c.jointPins,
+      pinsNeeded: c.pinsNeeded,
       hoverMarker: c.hoverMarker,
       preview: c.previewRef.current,
       hover: c.hover,

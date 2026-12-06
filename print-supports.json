@@ -3,19 +3,19 @@
  "about": "Reviewed print-support decisions for scripts/connectors/bodies.py. Every part the STL splits into more than one body needs an entry. `at` is a body centroid (mm, part STL frame, matched within 1.0 mm); `is` is support, keep or moving; an entry overrides the rule, and `expect` must match.",
  "parts": {
   "CH1": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 0
    }
   },
   "CH2": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 0
    }
   },
   "HG": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 1
    },
@@ -31,7 +31,7 @@
    ]
   },
   "HPB1": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 5
    },
@@ -79,7 +79,7 @@
    ]
   },
   "HPB2": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 1
    },
@@ -95,7 +95,7 @@
    ]
   },
   "PGC5M": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 8
    },
@@ -167,7 +167,7 @@
    ]
   },
   "PGC5MT": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 8
    },
@@ -239,7 +239,7 @@
    ]
   },
   "PGC5O": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 4
    },
@@ -279,7 +279,7 @@
    ]
   },
   "PGC5OT": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 4
    },
@@ -319,7 +319,7 @@
    ]
   },
   "RB-2": {
-   "reviewed": "2026-12-05 luna: rule output, awaiting Justin's contact-sheet check (design section 6)",
+   "reviewed": "2026-12-05 luna: rule output; Justin confirmed the contact sheets 2026-12-05 18:38 PST (topic 60346: \"supports okay\")",
    "expect": {
     "support": 0
    }

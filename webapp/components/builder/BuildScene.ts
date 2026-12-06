@@ -203,6 +203,7 @@ export class BuildScene {
           this.ring.quaternion.copy(q.invert().multiply(this.camera.quaternion));
         }
         this.renderer.render(this.scene, this.camera);
+        this.placeAnchor();
       }
       if (playing) {
         if (dt > 0) this.frameTimes.push(dt * 1000);
@@ -365,6 +366,46 @@ export class BuildScene {
       return { pos: c.pos, type: c.type, mesh };
     });
     this.dirty = true;
+  }
+
+  // ---- a screen point beside some parts, for controls that sit next to them
+  private anchor: { uids: number[]; cb: (p: { x: number; y: number } | null) => void; last: string } | null = null;
+
+  /** Call `cb` with the on-screen point (CSS px inside the canvas) just right of the parts'
+   *  box, whenever the view or the parts move; null when they are out of view. */
+  setAnchor(uids: number[] | null, cb?: (p: { x: number; y: number } | null) => void) {
+    this.anchor = uids && uids.length && cb ? { uids, cb, last: "" } : null;
+    this.dirty = true;
+  }
+
+  private placeAnchor() {
+    const a = this.anchor;
+    if (!a) return;
+    const box = new THREE.Box3();
+    for (const u of a.uids) {
+      const m = this.meshes.get(u);
+      if (m) box.expandByObject(m);
+    }
+    let out: { x: number; y: number } | null = null;
+    if (!box.isEmpty()) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      let maxX = -Infinity, minY = Infinity, maxY = -Infinity, ok = false;
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(this.camera);
+        if (v.z > 1) continue;
+        ok = true;
+        const x = ((v.x + 1) / 2) * rect.width, y = ((1 - v.y) / 2) * rect.height;
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+      if (ok) out = { x: Math.round(maxX), y: Math.round((minY + maxY) / 2) };
+    }
+    const key = out ? `${out.x},${out.y}` : "";
+    if (key !== a.last) {
+      a.last = key;
+      a.cb(out);
+    }
   }
 
   /** marker positions on screen (CSS px inside the canvas) */

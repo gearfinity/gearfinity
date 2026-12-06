@@ -18,7 +18,7 @@ import {
   matchingConnector,
   matrixFromRowMajor,
   missingPins,
-  optionsFor,
+  placeOptions,
   settleSpin,
   worldConnectors,
   type ConnectorDef,
@@ -705,9 +705,14 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     }
   };
 
+  // the turns R steps through: where the hole patterns line up, when they can (placeOptions)
+  const optsFor = (a: Adjust, which: number) => {
+    const mine = new Set(a.uids);
+    return placeOptions(placedRef.current.filter((p) => !mine.has(p.uid)), a.item, a.cand, which, types);
+  };
   const reAdjust = (which: number, rot: number) => {
     if (!adjust) return;
-    const opts = optionsFor(adjust.cand, which, adjust.item, types);
+    const opts = optsFor(adjust, which).frames;
     if (!opts.length) return;
     const frame = opts[rot % opts.length];
     const moved = place(
@@ -726,9 +731,36 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
 
   const adjustInfo = useMemo(() => {
     if (!adjust) return null;
-    const opts = optionsFor(adjust.cand, adjust.which, adjust.item, types);
-    return { turns: opts.length, ends: adjust.cand.conns.length };
-  }, [adjust, types]);
+    const mine = new Set(adjust.uids);
+    const po = placeOptions(placed.filter((p) => !mine.has(p.uid)), adjust.item, adjust.cand, adjust.which, types);
+    return { turns: po.frames.length, ends: adjust.cand.conns.length, align: po.align };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adjust, types, placed.length]);
+
+  // pins the joint just made still needs: matched holes between the placed item and the rest
+  const jointPins = useMemo(() => {
+    if (!adjust) return [];
+    const mine = new Set(adjust.uids);
+    if (!placed.some((p) => mine.has(p.uid))) return [];
+    const pairs = mates.pairs.filter((m) => m.points && mine.has(m.a.owner) !== mine.has(m.b.owner));
+    return missingPins(placed, pairs, mates.used);
+  }, [adjust, placed, mates]);
+
+  // where the alignment controls sit: just right of the placed item on screen
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const showAlign = !!adjust && !!adjustInfo && !pending && (adjustInfo.align !== "n/a" || jointPins.length > 0);
+  const anchorUids = showAlign ? adjust!.uids.join(",") : "";
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s) return;
+    if (!anchorUids) {
+      s.setAnchor(null);
+      setAnchor(null);
+      return;
+    }
+    s.setAnchor(anchorUids.split(",").map(Number), setAnchor);
+    return () => s.setAnchor(null);
+  }, [anchorUids]);
 
   // ---- selection helpers
   const selParts = useMemo(() => placed.filter((p) => selected.includes(p.uid)), [placed, selected]);
@@ -892,9 +924,9 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
 
   // ---- pins the joined faces still need
   const pinsNeeded = useMemo(() => missingPins(placed, mates.pairs, mates.used), [placed, mates]);
-  const addPins = () => {
+  const addPins = (list: typeof pinsNeeded = pinsNeeded) => {
     const made: Placed[] = [];
-    for (const m of pinsNeeded) {
+    for (const m of list) {
       const pinId = types[`${m.type}-pattern`]?.pin;
       const pp = pinId ? partOf(pinId) : null;
       const end = pp?.connectors.find((c) => c.type === m.type && c.gender === "male");
@@ -1625,6 +1657,9 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       selected,
       pending,
       adjust,
+      adjustInfo,
+      jointPins: jointPins.length,
+      pinsNeeded: pinsNeeded.length,
       tree,
       open,
       hoverMarker,
@@ -1828,6 +1863,46 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               {markerList[hoverMarker].label}
             </div>
           )}
+          {showAlign && adjust && adjustInfo && (
+            <div
+              className="absolute z-20 flex w-max max-w-[15rem] flex-col gap-1.5 rounded-lg border border-white/15 bg-[#15171c]/90 p-2 text-xs text-white/80 shadow-lg"
+              style={
+                anchor
+                  ? {
+                      left: Math.max(4, Math.min(anchor.x + 12, (holder.current?.clientWidth ?? 320) - 244)),
+                      top: Math.max(48, Math.min(anchor.y - 40, (holder.current?.clientHeight ?? 320) - 150)),
+                    }
+                  : { left: 8, top: 48 }
+              }
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              data-testid="align-bar"
+              data-align={adjustInfo.align}
+            >
+              {adjustInfo.align === "aligned" && (
+                <>
+                  <span data-testid="align-status">
+                    Holes line up{adjustInfo.turns > 1 ? ` (${(adjust.rot % adjustInfo.turns) + 1} of ${adjustInfo.turns})` : ""}
+                  </span>
+                  {adjustInfo.turns > 1 && (
+                    <button className={`${btnMain} min-h-9`} onClick={() => reAdjust(adjust.which, adjust.rot + 1)} data-testid="next-alignment">
+                      Next alignment
+                    </button>
+                  )}
+                </>
+              )}
+              {adjustInfo.align === "none" && (
+                <span className="text-amber-200" data-testid="align-status">
+                  No turn lines up the holes on this joint. Rotate turns it freely.
+                </span>
+              )}
+              {jointPins.length > 0 && (
+                <button className={`${btn} min-h-9`} onClick={() => addPins(jointPins)} data-testid="add-joint-pins">
+                  Add {jointPins.length} pins
+                </button>
+              )}
+            </div>
+          )}
           {!placed.length && !pending && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-white/45">
               Pick a module, a group or a part to start. It goes in the middle.
@@ -1954,7 +2029,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
           {adjust && adjustInfo && !pending && (adjustInfo.turns > 1 || adjustInfo.ends > 1) && (
             <div className="flex flex-wrap items-center gap-2 lg:hidden" data-testid="adjust-bar">
               <button className={btnMain} disabled={adjustInfo.turns < 2} onClick={() => reAdjust(adjust.which, adjust.rot + 1)}>
-                Rotate ({(adjust.rot % adjustInfo.turns) + 1}/{adjustInfo.turns})
+                {adjustInfo.align === "aligned" ? "Next alignment" : "Rotate"} ({(adjust.rot % adjustInfo.turns) + 1}/{adjustInfo.turns})
               </button>
               <button className={btn} disabled={adjustInfo.ends < 2} onClick={() => reAdjust(adjust.which + 1, 0)}>
                 Other connector ({adjust.which + 1}/{adjustInfo.ends})
@@ -2232,7 +2307,7 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
             setLook({});
           }}
           pinsNeeded={pinsNeeded.length}
-          onAddPins={addPins}
+          onAddPins={() => addPins()}
           onDownload={download}
           busy={busy}
         />

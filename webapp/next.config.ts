@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     "/b/[shareId]": ["./data/*.json", "./data/parts.csv"],
     "/api/**": ["./data/connectors.json", "./data/parts.csv"],
   },
+  // Same rule as app/robots.ts, for crawlers that skip robots.txt: nothing outside production is indexed.
+  async headers() {
+    if (process.env.VERCEL_ENV === "production" && process.env.GF_NOINDEX !== "1") return [];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
 };
 
 export default nextConfig;

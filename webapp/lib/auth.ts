@@ -6,7 +6,7 @@ import { magicLink } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { sha256 } from "@/lib/api";
 import { sendSignInEmail } from "@/lib/mail";
-import { PREVIEW_ALIAS, PROD_HOSTS } from "@/lib/origins";
+import { PREVIEW_ALIAS, PROD_HOSTS, STAGE_HOST } from "@/lib/origins";
 import { prisma } from "@/lib/prisma";
 
 export const TERMS_VERSION = "2026-12";
@@ -24,6 +24,7 @@ export async function isSuspendedUser(userId: string): Promise<boolean> {
 
 const hosts = [
   ...PROD_HOSTS,
+  STAGE_HOST,
   PREVIEW_ALIAS,
   process.env.VERCEL_URL,
   process.env.VERCEL_BRANCH_URL, // exact hosts of this deployment

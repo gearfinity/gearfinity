@@ -22,7 +22,7 @@ interface SelectionPanelProps {
   single: Placed | null;
   selected: number[];
   adjust: Adjust | null;
-  adjustInfo: { turns: number; ends: number } | null;
+  adjustInfo: { turns: number; ends: number; align?: "aligned" | "none" | "n/a" } | null;
   onReAdjust: (which: number, rot: number) => void;
   look: Look | null;
   onLook: (lk: Look) => void;
@@ -62,7 +62,7 @@ export function SelectionPanel(props: SelectionPanelProps) {
           {adjust && adjustInfo && adjust.uids.some((u) => selected.includes(u)) && (
             <div className="mt-3 flex flex-wrap gap-2">
               <button className={btnMain} disabled={adjustInfo.turns < 2} onClick={() => onReAdjust(adjust.which, adjust.rot + 1)} data-testid="rotate">
-                Rotate ({(adjust.rot % adjustInfo.turns) + 1}/{adjustInfo.turns})
+                {adjustInfo.align === "aligned" ? "Next alignment" : "Rotate"} ({(adjust.rot % adjustInfo.turns) + 1}/{adjustInfo.turns})
               </button>
               <button className={btn} disabled={adjustInfo.ends < 2} onClick={() => onReAdjust(adjust.which + 1, 0)} data-testid="other-end">
                 Other connector ({adjust.which + 1}/{adjustInfo.ends})
