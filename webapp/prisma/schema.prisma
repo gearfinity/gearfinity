@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── Better Auth 1.7.29 core tables (names and fields from get-tables.mjs) ─────────
+model User {
+  id              String        @id
+  name            String // always "" (we do not keep the Google name)
+  email           String        @unique
+  emailVerified   Boolean       @default(false)
+  image           String? // always null
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  // app-owned
+  displayName     String? // 2..30, filtered; declared to Better Auth as additionalField input:false
+  handle          String?       @unique // reserved for marketplace profiles; not written in this phase
+  termsAcceptedAt DateTime?
+  termsVersion    String?
+  suspendedAt     DateTime?
+  suspendedReason String?
+  sessions        Session[]
+  accounts        Account[]
+  builds          Build[]
+  content         UserContent[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String? // nulled by a hook
+  userAgent String? // nulled by a hook
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String? // nulled by a hook
+  refreshToken          String? // nulled by a hook
+  idToken               String? // nulled by a hook
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // never used
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
+// ───────── Builds ─────────
+enum BuildKind {
+  BUILD
+  ASSEMBLY
+}
+
+enum Visibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+model Build {
+  id           String        @id // 12 chars base62
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind         BuildKind     @default(BUILD)
+  name         String // <= 80
+  description  String? // <= 500; shown on the share page
+  doc          Json // BuildDoc; doc.name is forced equal to name
+  docVersion   Int
+  partCount    Int
+  rev          Int           @default(1) // optimistic concurrency
+  visibility   Visibility    @default(PRIVATE)
+  shareId      String?       @unique // 10 chars base62; set while shared
+  sharedAt     DateTime?
+  publishedAt  DateTime? // marketplace, next phase
+  forkedFromId String?
+  forkedFrom   Build?        @relation("Fork", fields: [forkedFromId], references: [id], onDelete: SetNull)
+  forks        Build[]       @relation("Fork")
+  clientKey    String? // local id it was imported from (idempotent import)
+  // counters, written from next phase on
+  viewCount    Int           @default(0)
+  forkCount    Int           @default(0)
+  voteScore    Int           @default(0)
+  ratingSum    Int           @default(0)
+  ratingCount  Int           @default(0)
+  commentCount Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  content      UserContent[]
+  reports      Report[]
+
+  @@unique([ownerId, clientKey])
+  @@index([ownerId, kind, updatedAt])
+  @@index([visibility, publishedAt])
+}
+
+// ───────── Moderation ─────────
+enum ContentField {
+  BUILD_NAME
+  BUILD_DESCRIPTION
+  BUILD_TREE_NAMES
+  DISPLAY_NAME
+  COMMENT
+}
+
+enum ModStatus {
+  UNREVIEWED
+  FLAGGED
+  APPROVED
+  HIDDEN
+}
+
+enum FilterVerdict {
+  OK
+  FLAG
+  BLOCK
+}
+
+/// One row per piece of user text. Comments will add rows with field COMMENT and a commentId.
+model UserContent {
+  id          String        @id // 16 chars base62
+  key         String        @unique // "build:<id>:name" | "build:<id>:description" | "build:<id>:tree" | "user:<id>:displayName"
+  field       ContentField
+  authorId    String
+  author      User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  buildId     String?
+  build       Build?        @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  text        String // current text (tree names joined by "\n", distinct, <= 4000 chars)
+  textHash    String // sha256 hex of text
+  exposed     Boolean       @default(false) // true while other people can see it
+  status      ModStatus     @default(UNREVIEWED)
+  verdict     FilterVerdict @default(OK)
+  rules       String[] // filter rule ids that matched
+  reportCount Int           @default(0)
+  hiddenBy    String? // "auto" | operator actor
+  reviewedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([buildId])
+  @@index([authorId])
+  @@index([status, exposed])
+}
+
+model Report {
+  id          String   @id
+  buildId     String
+  build       Build    @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  contentId   String? // for comment reports later
+  reason      String // "inappropriate" | "personal_info" | "spam" | "copyright" | "other"
+  note        String? // <= 500, never shown publicly
+  reporterKey String // "u:<userId>" or "ip:<hmac>"
+  createdAt   DateTime @default(now())
+
+  @@unique([buildId, reporterKey])
+  @@index([createdAt])
+}
+
+enum ModEventType {
+  CONTENT_EXPOSED
+  CONTENT_CHANGED
+  FILTER_FLAGGED
+  REPORTED
+  AUTO_HIDDEN
+  ACTION
+  USER_SUSPENDED
+  USER_RESTORED
+}
+
+/// Append-only. Drives the feed and is the audit trail. Holds no user text and no foreign keys,
+/// so it survives deletion of what it points at.
+model ModerationEvent {
+  seq       BigInt       @id @default(autoincrement())
+  type      ModEventType
+  contentId String?
+  buildId   String?
+  userId    String? // the author or the account acted on
+  reportId  String?
+  textHash  String? // hash of the text the event is about
+  action    String? // hide | restore | approve | flag | suspend | unsuspend
+  reason    String?
+  actor     String? // "system" | "filter" | operator name from the request
+  idemKey   String?      @unique
+  result    Json? // stored response for idempotent replay
+  createdAt DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([contentId])
+}
+
+/// Hash of the email of a suspended account, so deleting and re-registering does not lift a suspension.
+model SuspendedEmail {
+  emailHash String   @id // sha256(lowercased email)
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+// ───────── Plumbing ─────────
+model RateBucket {
+  key     String   @id // "<rule>:<subject>:<windowStart>"
+  count   Int
+  expires DateTime
+
+  @@index([expires])
+}
+
+model TestMail {
+  id        String   @id
+  to        String
+  subject   String
+  url       String
+  createdAt DateTime @default(now())
+
+  @@index([to, createdAt])
+}

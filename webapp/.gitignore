@@ -48,3 +48,7 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# generated Prisma client (prisma generate)
+/lib/generated/
+/.next-*/
