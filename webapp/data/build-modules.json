@@ -1062,15 +1062,17 @@
     "scene": "cfg_omnibox_module",
     "parts": 120,
     "male": 122,
-    "malePass": 119,
+    "malePass": 117,
     "patterns": 42,
     "patternPass": 32,
-    "turn": 11,
-    "turnPass": 11,
+    "turn": 9,
+    "turnPass": 9,
     "fails": [
-     "BDS15.c1 shaft5 tip: nearest BG15D.c1 at 1.33 mm",
      "DS5IL.c2 shaft5 tip: nearest BG20D.c0 at 1.52 mm",
-     "DS5OL.c2 shaft5 tip: nearest BG20D.c0 at 1.82 mm"
+     "DS5OL.c2 shaft5 tip: nearest BG20D.c0 at 1.82 mm",
+     "BDS15C.c2 shaft5 tip: nearest BG15D.c1 at 0.68 mm",
+     "BDS15C.c2 shaft5 tip: nearest BG15D.c1 at 0.68 mm",
+     "BDS15C.c2 shaft5 tip: nearest BG15D.c1 at 0.68 mm"
     ],
     "byType": {
      "pin-short-pattern": [
@@ -1082,7 +1084,7 @@
       3
      ],
      "shaft5 tip": [
-      10,
+      8,
       13
      ],
      "pin-short": [
@@ -1147,12 +1149,12 @@
     ]
    }
   ],
-  "maleMated": 562,
+  "maleMated": 560,
   "maleTotal": 566,
   "patternsMated": 168,
   "patternsTotal": 230,
-  "turnsRight": 48,
-  "turnsTotal": 48,
+  "turnsRight": 46,
+  "turnsTotal": 46,
   "displayStandIns": {
    "planetary_stage_core_mock_display": "PGC5MT",
    "planetary_stage_core_mock_display_outer": "PGC5OT"

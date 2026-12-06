@@ -2664,7 +2664,58 @@
     ]
    ],
    "triangles": 2362,
-   "connectors": [],
+   "connectors": [
+    {
+     "id": "c0",
+     "type": "shaft5",
+     "gender": "female",
+     "stop": "open",
+     "pos": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "axis": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "clock": [
+      -0.0,
+      0.0,
+      -1.0
+     ],
+     "steps": 3,
+     "length": 4.5,
+     "method": "cross-section match to SHAFT_SOCKET_PROFILE",
+     "confidence": "ok"
+    },
+    {
+     "id": "c1",
+     "type": "shaft5",
+     "gender": "female",
+     "stop": "open",
+     "pos": [
+      0.0,
+      4.499,
+      0.0
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "clock": [
+      -0.0,
+      0.0,
+      -1.0
+     ],
+     "steps": 3,
+     "length": 4.5,
+     "method": "cross-section match to SHAFT_SOCKET_PROFILE",
+     "confidence": "ok"
+    }
+   ],
    "notes": []
   },
   "CA1": {
@@ -5383,7 +5434,7 @@
      "pos": [
       53.5,
       52.5,
-      29.026
+      29.03
      ],
      "axis": [
       0.0,
@@ -5453,7 +5504,7 @@
      "pos": [
       53.5,
       52.5,
-      29.026
+      29.03
      ],
      "axis": [
       0.0,
@@ -14491,7 +14542,7 @@
    "pin-short female": 331,
    "pin-short-pattern neutral": 47,
    "pin-long female": 34,
-   "shaft5 female": 26,
+   "shaft5 female": 28,
    "shaft5 male": 18,
    "pin-long-pattern neutral": 2
   },
@@ -14531,7 +14582,6 @@
    "BCC",
    "BGS15",
    "BGS20",
-   "BSS20",
    "CSS",
    "CSSB",
    "HPB3",
@@ -14568,6 +14618,10 @@
    {
     "part": "BDS15C",
     "issue": "geometry shows pin-short (female), not listed in interfaces.json"
+   },
+   {
+    "part": "BSS20",
+    "issue": "geometry shows shaft5 (female), not listed in interfaces.json"
    },
    {
     "part": "HPB3",

@@ -53,7 +53,7 @@ HAND = os.path.join(WEBAPP, "data", "interfaces.json")
 CACHE_DIR = os.path.join(HERE, ".cache")
 BUILD_DIR = os.path.join(WEBAPP, "public", "catalog", "build")
 BODIES = os.path.join(WEBAPP, "data", "bodies.json")
-VERSION = 14  # bump to drop cached per-part results
+VERSION = 15  # bump to drop cached per-part results
 
 # ---- design kit dimensions (gearfinity_b3d.py, measured 4 Dec 2026) ----
 SHAFT_PROFILE = [(-5.019, -4), (5.019, -4), (5.615, -1.725), (0.289, 7.5), (-0.289, 7.5), (-5.615, -1.725)]
@@ -174,7 +174,9 @@ def match_template(P, T, sym):
                 best = (iou, a % 360.0, shift)
         if best and best[0] > 0.985:
             break
-    return best if best and best[0] > 0.955 else None
+    # a socket (sym 3) may carry a little clearance: BSS20's triangle hole is 0.3 mm looser
+    # than the design-kit socket and keys the shaft all the same (IoU 0.954)
+    return best if best and best[0] > (0.95 if sym == 3 else 0.955) else None
 
 
 def template_at(T, angle, centre):
