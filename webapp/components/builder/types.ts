@@ -8,6 +8,8 @@ export interface LibEntry {
   id: string;
   tier: "module" | "group" | "block" | "mine";
   doc: BuildDoc;
+  /** a scene derived from the SolidWorks exports, not exported itself */
+  derived?: boolean;
 }
 
 export interface TrayPart {
@@ -35,6 +37,8 @@ export interface Pending {
   /** the assembly's inner tree, and the template number (DocPart.u) of each item part */
   tpl?: TplNode[];
   tplU?: number[];
+  /** spots whose every placement would run into the build were taken out, once geometry loaded */
+  vetted?: boolean;
 }
 
 export interface Adjust {

@@ -19,7 +19,7 @@
     "CH1": "blue", "CH2": "blue", "CS5": "blue", "DS5IL": "blue", "DS5I": "blue", "DS5OL": "blue", "DS5O": "blue",
     "FP5CC": "blue", "FP5C": "blue", "H": "blue", "RB-2": "blue",
     "PL71": "blue", "PL69": "blue", "PL67": "blue", "PS54": "blue", "PS56": "blue", "PS58": "blue",
-    "PGC5M": "blue", "PGC5MT": "blue", "PGC5O": "blue",
+    "PGC5M": "blue", "PGC5MT": "blue", "PGC5O": "blue", "PGC5OT": "blue",
     "CP": "grey", "CSS": "grey", "FC": "grey", "FF": "grey", "GC1": "grey", "GC2": "grey", "GC3": "grey",
     "HP1": "grey", "HP2": "grey", "HP3": "grey", "PCB5": "grey", "PCT5": "grey", "PGSB62": "grey", "PSC": "grey"
   },

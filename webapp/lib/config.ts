@@ -122,7 +122,12 @@ export function slotRows(moduleId: string, variantName: string) {
 
 /** Recommended print colour name for a part (e.g. "blue"), if known. */
 export function partColor(pid: string): string | undefined {
-  return config.part_colors?.[pid];
+  const c = config.part_colors;
+  if (!c) return undefined;
+  if (c[pid]) return c[pid];
+  // a core's fit code (PGC5OT = PGC5O, tight fit) prints in the same colour as its style
+  const core = pid.match(/^(PGC5[A-Z])T$/);
+  return core ? c[core[1]] : undefined;
 }
 
 /** CSS colour for a colour name from the config ("blue" -> "#4b60ca"). */

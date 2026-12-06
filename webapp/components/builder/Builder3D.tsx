@@ -13,16 +13,23 @@ import {
   connKey,
   familyOf,
   findMates,
+  learnFaceGaps,
   makeItem,
   mateOptions,
   matchingConnector,
   matrixFromRowMajor,
   missingPins,
   placeOptions,
+  setFaceGaps,
   settleSpin,
+  suggestShaft,
+  interfaceReport,
+  itemAt,
+  vets,
   worldConnectors,
   type ConnectorDef,
   type ConnectorType,
+  type Clash,
   type CustomShaft,
   type Fit,
   type PendingItem,
@@ -55,7 +62,7 @@ import {
   type Row,
   type TplNode,
 } from "@/lib/tree";
-import { DocError, parseDoc, serialize, type BuildDoc, type PlainPart } from "@/lib/doc";
+import { DocError, parseDoc, rowMajor, serialize, type BuildDoc, type PlainPart } from "@/lib/doc";
 import { decodeShare, encodeShare, LINK_LIMIT } from "@/lib/share";
 import {
   CLOUD_DRAFT,
@@ -264,6 +271,24 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
   };
   const loaded = useRef(new Map<string, Loaded>());
   const [geoTick, bump] = useState(0);
+  // how far apart faces sit in the official modules (a stage cover 0.5 mm off a fan cage), learned
+  // from their scenes once: a face placed on a face keeps that spacing
+  useState(() => {
+    setFaceGaps(
+      learnFaceGaps(
+        library
+          .filter((e) => e.tier === "module")
+          .map((e) => ({
+            derived: !!e.derived,
+            placed: e.doc.parts.flatMap((d, i): Placed[] => {
+              const tp = parts[d.p];
+              return tp?.file && !d.c ? [{ uid: i + 1, partId: d.p, file: tp.file, matrix: matrixFromRowMajor(rowMajor(d.m)), group: 1, connectors: tp.connectors }] : [];
+            }),
+          })),
+      ),
+    );
+    return 0;
+  });
   const placedRef = useRef(placed);
 
   // ---- assembly tree: hierarchy only, beside the flat parts (lib/tree)
@@ -529,6 +554,18 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     sceneRef.current?.setMarkers(markerList);
   }, [markerList]);
 
+  // ---- does a placement run into the build? (the loaded parts' solids; null until they load)
+  const clashWith = (cur: Placed[]): Clash => (made, first) => {
+    const bodies: Body[] = [];
+    for (const p of [...cur, ...made]) {
+      const l = loaded.current.get(geoKey(p));
+      if (!l) return null;
+      bodies.push({ part: p, solid: l.solid });
+    }
+    const loose = new Set(cur.filter((p) => p.custom || p.modified).map((p) => p.uid));
+    return findCollisions(bodies, types, new Set(made.map((m) => m.uid)), loose, first ? 1 : Infinity).length;
+  };
+
   // ---- where a click on a marker puts the item: worked out once per marker, shared by hover and click
   const fitCache = useRef<{ pending: Pending | null; placed: Placed[]; fits: Map<number, Fit | null> }>({ pending: null, placed: [], fits: new Map() });
   const fitFor = (i: number): Fit | null => {
@@ -538,9 +575,52 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     if (c.pending !== p || c.placed !== cur) fitCache.current = { pending: p, placed: cur, fits: new Map() };
     const fits = fitCache.current.fits;
     if (!p || !p.cands[i]) return null;
-    if (!fits.has(i)) fits.set(i, bestFit(cur, p.item, p.cands[i], types));
+    const had = fits.get(i);
+    // a fit worked out before the geometry loaded is worked out again once it has
+    if (!fits.has(i) || (had && had.clash === null)) fits.set(i, bestFit(cur, p.item, p.cands[i], types, 12, clashWith(cur)));
     return fits.get(i)!;
   };
+
+  // ---- spots: once the item's geometry is in, a spot where every placement runs into the build
+  // is taken off the list, as long as another spot fits cleanly
+  useEffect(() => {
+    if (!pending || pending.vetted) return;
+    const p0 = pending;
+    let alive = true;
+    (async () => {
+      const cur = placedRef.current;
+      const need = [...p0.item.parts, ...cur];
+      await Promise.all(
+        need.map(async (q) => {
+          const key = geoKey(q);
+          if (!loaded.current.has(key)) loaded.current.set(key, await loadGeometry(q));
+        }),
+      ).catch(() => {});
+      if (!alive || pendingRef.current !== p0 || placedRef.current !== cur) return;
+      // worked through a few spots at a time, so the page stays responsive on a long list
+      const fits: (Fit | null)[] = [];
+      if (vets(p0.cands.length, p0.item.parts.length)) {
+        let t = performance.now();
+        for (const c of p0.cands) {
+          fits.push(bestFit(cur, p0.item, c, types, 12, clashWith(cur)));
+          if (performance.now() - t > 40) {
+            await new Promise((r) => setTimeout(r, 0));
+            if (!alive || pendingRef.current !== p0 || placedRef.current !== cur) return;
+            t = performance.now();
+          }
+        }
+      }
+      const keep = fits.map((f, i) => (f && (f.clash === 0 || f.clash === null) ? i : -1)).filter((i) => i >= 0);
+      const cands = keep.length && keep.length < p0.cands.length ? keep.map((i) => p0.cands[i]) : p0.cands;
+      const next: Pending = { ...p0, cands, vetted: true };
+      fitCache.current = { pending: next, placed: cur, fits: new Map(fits.length ? (cands === p0.cands ? fits.map((f, i) => [i, f] as const) : keep.map((i, k) => [k, fits[i]] as const)) : []) };
+      if (cands !== p0.cands) setMh(null);
+      setPending(next);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [pending, types]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- the ghost: a see-through copy of the item exactly where a click would put it
   const previewRef = useRef<{ partId: string; m: number[] }[] | null>(null);
@@ -641,7 +721,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
         setPending(null);
         return;
       }
-      const cands = candidates(cur, findMates(cur, types).used, item, types);
+      const fm = findMates(cur, types);
+      const cands = candidates(cur, fm.used, item, types, fm.taken);
       if (!cands.length) {
         setNotice(`Nothing free in the build fits ${item.label}.`);
         setPending(null);
@@ -695,10 +776,19 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     setMh(null);
     setPlaced(next);
     setSelected(made.map((m) => m.uid));
-    setAdjust({ target: cand.target, cand, item: pending.item, which: fit.which, rot: fit.rot, uids });
+    // Other connector steps through the item connectors that fit without running into the build
+    // (all of them when none does), starting at the one placed
+    let adjCand = cand;
+    let which = fit.which;
+    if (fit.clean?.length && fit.clean.length < cand.conns.length) {
+      adjCand = { ...cand, conns: fit.clean.map((w) => cand.conns[w]) };
+      which = Math.max(0, fit.clean.indexOf(fit.which));
+    }
+    setAdjust({ target: cand.target, cand: adjCand, item: pending.item, which, rot: fit.rot, uids });
     if (pending.sticky && !pending.stash) {
       const again = makeItem(pending.item.label, pending.item.parts, types, pending.item.groupName);
-      const cands = candidates(next, findMates(next, types).used, again, types);
+      const fm = findMates(next, types);
+      const cands = candidates(next, fm.used, again, types, fm.taken);
       setPending(cands.length ? { item: again, cands, sticky: true, src: pending.src } : null);
     } else {
       setPending(null);
@@ -746,9 +836,34 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
     return missingPins(placed, pairs, mates.used);
   }, [adjust, placed, mates]);
 
+  // a drive shaft the joint just made could take: open shaft sockets facing each other across it
+  const jointShaft = useMemo(() => {
+    if (!adjust) return null;
+    const mine = new Set(adjust.uids);
+    if (!placed.some((p) => mine.has(p.uid))) return null;
+    return suggestShaft(placed, mine, types, (id) => {
+      const tp = parts[id];
+      return tp?.file ? { file: tp.file, bbox: tp.bbox, connectors: tp.connectors } : undefined;
+    });
+  }, [adjust, placed, types, parts]);
+  const addShaft = async () => {
+    const sh = jointShaft;
+    if (!sh) return;
+    setBusy(true);
+    try {
+      const l = await loadGeometry({ file: sh.file, custom: sh.custom });
+      loaded.current.set(geoKey({ file: sh.file, custom: sh.custom }), l);
+      const shaft: Placed = { uid: nextUid++, partId: sh.partId, file: sh.file, matrix: sh.matrix, group: null, connectors: sh.connectors, custom: sh.custom };
+      // a part that turns freely on the axis (a fan prop) settles onto the shaft's keyed end
+      setPlaced((cur) => settleSpin([...cur, shaft], new Set([shaft.uid])));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // where the alignment controls sit: just right of the placed item on screen
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
-  const showAlign = !!adjust && !!adjustInfo && !pending && (adjustInfo.align !== "n/a" || jointPins.length > 0);
+  const showAlign = !!adjust && !!adjustInfo && !pending && (adjustInfo.align !== "n/a" || jointPins.length > 0 || !!jointShaft);
   const anchorUids = showAlign ? adjust!.uids.join(",") : "";
   useEffect(() => {
     const s = sceneRef.current;
@@ -808,7 +923,8 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       })),
       types,
     );
-    const cands = candidates(rest, findMates(rest, types).used, item, types);
+    const fmRest = findMates(rest, types);
+    const cands = candidates(rest, fmRest.used, item, types, fmRest.taken);
     if (!cands.length) {
       setNotice("Nothing free in the build fits this selection.");
       return;
@@ -1659,6 +1775,23 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
       adjust,
       adjustInfo,
       jointPins: jointPins.length,
+      jointShaft: jointShaft && { partId: jointShaft.partId, length: jointShaft.length, custom: !!jointShaft.custom },
+      interfaceSweep: async (targetId: string, itemId: string) => {
+        const entry = (id: string) => library.find((e) => e.id === id);
+        const te = entry(targetId), ie = entry(itemId);
+        if (!te || !ie) return null;
+        const tl = (await docParts(te.doc, parts)).list, il = (await docParts(ie.doc, parts)).list;
+        const titem = makeItem(te.doc.name, tl.map((x) => x.part), types, te.doc.name);
+        const cur = itemAt(titem, new THREE.Matrix4(), titem.parts.map((_, k) => 100000 + k), 99999);
+        const item = makeItem(ie.doc.name, il.map((x) => x.part), types, ie.doc.name);
+        await Promise.all(
+          [...cur, ...item.parts].map(async (q) => {
+            const key = geoKey(q);
+            if (!loaded.current.has(key)) loaded.current.set(key, await loadGeometry(q));
+          }),
+        );
+        return interfaceReport(cur, item, types, clashWith(cur));
+      },
       pinsNeeded: pinsNeeded.length,
       tree,
       open,
@@ -1899,6 +2032,19 @@ export default function Builder3D({ parts, types, library, groups, catalog, init
               {jointPins.length > 0 && (
                 <button className={`${btn} min-h-9`} onClick={() => addPins(jointPins)} data-testid="add-joint-pins">
                   Add {jointPins.length} pins
+                </button>
+              )}
+              {jointShaft && (
+                <button
+                  className={`${btn} min-h-9`}
+                  onClick={() => void addShaft()}
+                  disabled={busy}
+                  data-testid="add-joint-shaft"
+                  data-part={jointShaft.partId}
+                  data-length={jointShaft.length}
+                  data-custom={jointShaft.custom ? "1" : "0"}
+                >
+                  Add drive shaft ({jointShaft.custom ? `${jointShaft.partId}, ${jointShaft.length} mm` : jointShaft.partId})
                 </button>
               )}
             </div>

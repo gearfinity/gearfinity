@@ -6,8 +6,8 @@
 // are skipped: a shaft belongs inside its socket and a pin inside its hole.
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
-import type { ConnectorType, Placed, WorldConn } from "./build3d";
-import { worldConnectors } from "./build3d";
+import type { ConnectorType, Placed, WorldConn } from "./build3d.ts";
+import { worldConnectors } from "./build3d.ts";
 
 export interface Solid {
   geometry: THREE.BufferGeometry;
@@ -202,6 +202,8 @@ export function findCollisions(
   types: Record<string, ConnectorType>,
   check?: Set<number>,
   changed?: Set<number>,
+  /** stop once this many pairs are found (1: "does anything collide?") */
+  stopAt = Infinity,
 ): [number, number][] {
   const out: [number, number][] = [];
   const boxes = bodies.map(worldBox);
@@ -218,7 +220,10 @@ export function findCollisions(
       const zones = clearZones(conns[i], conns[j], types);
       const n = countInside(A.solid, A.part.matrix, B.solid, B.part.matrix, zones) +
         countInside(B.solid, B.part.matrix, A.solid, A.part.matrix, zones);
-      if (n >= MIN_HITS) out.push([A.part.uid, B.part.uid]);
+      if (n >= MIN_HITS) {
+        out.push([A.part.uid, B.part.uid]);
+        if (out.length >= stopAt) return out;
+      }
     }
   }
   return out;

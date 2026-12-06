@@ -51,7 +51,7 @@ let propsCache: BuilderProps | null = null;
 export function loadBuilderProps(): BuilderProps {
   if (propsCache) return propsCache;
   const cf = load<ConnectorsFile>("connectors.json");
-  const library: LibEntry[] = load<LibraryFile>("assemblies.json").assemblies.map((e) => ({ id: e.id, tier: e.tier, doc: e.doc }));
+  const library: LibEntry[] = load<LibraryFile>("assemblies.json").assemblies.map((e) => ({ id: e.id, tier: e.tier, doc: e.doc, ...(e.derived ? { derived: true } : {}) }));
   const parts: Record<string, TrayPartWithMesh> = {};
   const add = (id: string, name: string, group: string, file: string | null) => {
     const found = cf.parts[id];

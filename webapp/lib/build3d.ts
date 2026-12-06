@@ -8,6 +8,7 @@
 // part by name, so new parts and, later, user-made shapes that carry connectors
 // join the same way.
 import * as THREE from "three";
+import { lengthLimits, MAX_LENGTH, SHAFT_TEMPLATES, type ShaftTemplate } from "./shaft.ts";
 
 export type Gender = "male" | "female" | "neutral";
 
@@ -100,6 +101,22 @@ const POS_TOL = 0.5;
 const TIP_TOL = 0.9;
 const POINT_TOL = 0.35;
 const OPPOSED = -0.985;
+/** two hole patterns this far apart along their axis still meet face to face: the official
+ *  modules leave 0.5 mm between a stage cover and the crank plate or fan cage it carries */
+const PAT_GAP = 0.6;
+
+// ---- how far apart two faces sit in the official modules ----
+// Learned from the official module scenes (learnFaceGaps), never typed in: a stage cover stands
+// 0.5 mm off a crank plate or a fan cage, and touches the next stage's cover. Placing a face on a
+// face keeps that spacing, so a shaft between them comes out at its official length.
+let faceGaps = new Map<string, number>();
+const gapKey = (a: string, b: string) => (a < b ? `${a}~${b}` : `${b}~${a}`);
+export function faceGap(partA: string, connA: string, partB: string, connB: string): number {
+  return faceGaps.get(gapKey(`${partA}.${connA}`, `${partB}.${connB}`)) ?? 0;
+}
+export function setFaceGaps(m: Map<string, number>) {
+  faceGaps = m;
+}
 
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -241,7 +258,7 @@ function patternFits(a2: number[][], b2: number[][]): PatternFit[] {
     .sort((p, q) => Math.hypot(p.tx, p.ty) - Math.hypot(q.tx, q.ty) || norm(p.angle) - norm(q.angle));
 }
 
-function patternMatrices(target: WorldConn, incoming: ConnectorDef, key: string): THREE.Matrix4[] {
+function patternMatrices(target: WorldConn, incoming: ConnectorDef, key: string, gap = 0): THREE.Matrix4[] {
   if (!target.points || !incoming.points) return [];
   const base = mateMatrix(target, incoming, 0, target.pos);
   const frame = basis(target.clock, target.axis);
@@ -262,7 +279,7 @@ function patternMatrices(target: WorldConn, incoming: ConnectorDef, key: string)
     const turn = new THREE.Matrix4().makeRotationAxis(target.axis, f.angle);
     // turn about the pattern origin, then shift in the face plane
     const p = target.pos.clone().applyMatrix4(turn);
-    const shift = target.pos.clone().sub(p).addScaledVector(xA, f.tx).addScaledVector(yA, f.ty);
+    const shift = target.pos.clone().sub(p).addScaledVector(xA, f.tx).addScaledVector(yA, f.ty).addScaledVector(target.axis, gap);
     turn.setPosition(shift);
     return turn.multiply(base);
   });
@@ -277,9 +294,14 @@ export function mateOptions(
   incoming: ConnectorDef,
   types: Record<string, ConnectorType>,
   cacheKey: string,
+  /** the incoming connector's part, for the official face spacing */
+  incomingPart?: string,
 ): THREE.Matrix4[] {
   if (!canMate(target.def, incoming)) return [];
-  if (target.def.gender === "neutral") return patternMatrices(target, incoming, cacheKey);
+  if (target.def.gender === "neutral") {
+    const gap = incomingPart ? faceGap(target.partId, target.def.id, incomingPart, incoming.id) : 0;
+    return patternMatrices(target, incoming, cacheKey, gap);
+  }
   const seat = seatPoint(target, incoming, types);
   const a = target.def.steps, b = incoming.steps;
   const n = a === 0 || b === 0 ? 8 : Math.max(a, b, 1);
@@ -294,26 +316,40 @@ export interface MatePair {
   b: WorldConn;
   /** pattern mates: the points that meet */
   points?: THREE.Vector3[];
+  /** pattern mates: which points of a and of b meet (indexes into their points) */
+  ia?: number[];
+  ib?: number[];
 }
 
 export const connKey = (uid: number, id: string) => `${uid}:${id}`;
+
+/** The holes of two facing patterns that sit on each other: square to the axis within
+ *  POINT_TOL, along it within PAT_GAP. Indexes into each pattern's points. */
+function patternMet(a: WorldConn, b: WorldConn): { ia: number[]; ib: number[] } {
+  const ia: number[] = [], ib: number[] = [];
+  if (!a.points || !b.points) return { ia, ib };
+  a.points.forEach((p, i) => {
+    for (let j = 0; j < b.points!.length; j++) {
+      const d = b.points![j].clone().sub(p);
+      const along = d.dot(a.axis);
+      if (Math.abs(along) > PAT_GAP) continue;
+      if (d.addScaledVector(a.axis, -along).lengthSq() < POINT_TOL * POINT_TOL) {
+        ia.push(i);
+        ib.push(j);
+        break;
+      }
+    }
+  });
+  return { ia, ib };
+}
 
 /** Do these two world connectors sit on each other? The pair, or null. */
 function matePair(a: WorldConn, b: WorldConn, types: Record<string, ConnectorType>): MatePair | null {
   if (a.def.type !== b.def.type || !canMate(a.def, b.def)) return null;
   if (a.axis.dot(b.axis) > OPPOSED) return null;
   if (a.def.gender === "neutral") {
-    if (!a.points || !b.points) return null;
-    const met: THREE.Vector3[] = [];
-    for (const p of a.points) {
-      for (const q of b.points) {
-        if (p.distanceToSquared(q) < POINT_TOL * POINT_TOL) {
-          met.push(p);
-          break;
-        }
-      }
-    }
-    return met.length >= 2 ? { a, b, points: met } : null;
+    const { ia, ib } = patternMet(a, b);
+    return ia.length >= 2 ? { a, b, points: ia.map((i) => a.points![i]), ia, ib } : null;
   }
   const male = a.def.gender === "male" ? a : b;
   const female = a.def.gender === "male" ? b : a;
@@ -334,11 +370,19 @@ export interface ThroughPair {
 export function findMates(
   placed: Placed[],
   types: Record<string, ConnectorType>,
-): { pairs: MatePair[]; used: Set<string>; through: ThroughPair[] } {
+): { pairs: MatePair[]; used: Set<string>; through: ThroughPair[]; taken: Map<string, Set<number>> } {
   const all = placed.map((p) => worldConnectors(p));
   const pairs: MatePair[] = [];
   const used = new Set<string>();
   const through: ThroughPair[] = [];
+  // a hole pattern can be met in part (a stage cover takes 4 of a crank plate's 12 holes; the
+  // gearbox cover takes the other 8): the holes that are met, by pattern
+  const taken = new Map<string, Set<number>>();
+  const take = (k: string, idx: number[]) => {
+    const t = taken.get(k) ?? new Set<number>();
+    for (const i of idx) t.add(i);
+    taken.set(k, t);
+  };
   for (let i = 0; i < all.length; i++) {
     for (let j = i + 1; j < all.length; j++) {
       for (const a of all[i]) {
@@ -348,6 +392,10 @@ export function findMates(
           pairs.push(m);
           used.add(connKey(a.owner, a.def.id));
           used.add(connKey(b.owner, b.def.id));
+          if (m.ia && m.ib) {
+            take(connKey(m.a.owner, m.a.def.id), m.ia);
+            take(connKey(m.b.owner, m.b.def.id), m.ib);
+          }
         }
       }
     }
@@ -374,7 +422,42 @@ export function findMates(
       }
     }
   }
-  return { pairs, used, through };
+  return { pairs, used, through, taken };
+}
+
+/** What is still open of a connector: itself when untouched; for a hole pattern met in part,
+ *  the pattern of its open holes (the same id, fewer points); null when nothing is open. */
+export function openDef(def: ConnectorDef, key: string, used: Set<string>, taken?: Map<string, Set<number>>): { def: ConnectorDef; sig: string } | null {
+  if (!used.has(key)) return { def, sig: "" };
+  const t = taken?.get(key);
+  if (def.gender !== "neutral" || !def.points || !t) return null;
+  const keep = def.points.map((_, i) => i).filter((i) => !t.has(i));
+  if (keep.length < 2) return null;
+  return {
+    def: { ...def, points: keep.map((i) => def.points![i]), members: def.members && keep.map((i) => def.members![i]).filter(Boolean) },
+    sig: `~${keep.join(".")}`,
+  };
+}
+
+/** The official face spacings, learned from module scenes (each a list of placed parts). Pairs
+ *  from SolidWorks exports win over pairs from derived scenes. */
+export function learnFaceGaps(modules: { placed: Placed[]; derived: boolean }[]): Map<string, number> {
+  const out = new Map<string, { gap: number; derived: boolean }>();
+  for (const mod of modules) {
+    const pats = mod.placed.flatMap((p) => worldConnectors(p)).filter((w) => w.def.gender === "neutral" && w.points);
+    for (let i = 0; i < pats.length; i++) {
+      for (let j = i + 1; j < pats.length; j++) {
+        const a = pats[i], b = pats[j];
+        if (a.owner === b.owner || a.def.type !== b.def.type || a.axis.dot(b.axis) > OPPOSED) continue;
+        if (patternMet(a, b).ia.length < 2) continue;
+        const gap = Math.round(b.pos.clone().sub(a.pos).dot(a.axis) * 100) / 100;
+        const k = gapKey(`${a.partId}.${a.def.id}`, `${b.partId}.${b.def.id}`);
+        const was = out.get(k);
+        if (!was || (was.derived && !mod.derived)) out.set(k, { gap, derived: mod.derived });
+      }
+    }
+  }
+  return new Map([...out].filter(([, v]) => Math.abs(v.gap) > 0.02).map(([k, v]) => [k, v.gap]));
 }
 
 /** Mates between two sets of parts only (not within either). Same pair rules as findMates;
@@ -475,12 +558,15 @@ export function makeItem(label: string, parts: PendingPart[], types: Record<stri
     group: null,
     connectors: p.connectors,
   }));
-  const { used } = parts.length > 1 ? findMates(temp, types) : { used: new Set<string>() };
+  // only what is still open counts: a face the group itself already joins (the stage cover
+  // under a crank plate) is never offered, and a face met in part offers its open holes
+  const { used, taken } = parts.length > 1 ? findMates(temp, types) : { used: new Set<string>(), taken: new Map<string, Set<number>>() };
   const conns: PendingItem["conns"] = [];
   parts.forEach((p, i) => {
-    for (const d of p.connectors) {
-      if (used.has(connKey(-1 - i, d.id))) continue;
-      conns.push({ part: i, def: moveDef(d, p.local), key: `${p.partId}${p.custom ? `~${p.custom.length}` : ""}:${d.id}` });
+    for (const d0 of p.connectors) {
+      const o = openDef(d0, connKey(-1 - i, d0.id), used, taken);
+      if (!o) continue;
+      conns.push({ part: i, def: moveDef(o.def, p.local), key: `${p.partId}${p.custom ? `~${p.custom.length}` : ""}:${d0.id}${o.sig}` });
     }
   });
   return { label, parts, conns, groupName };
@@ -490,6 +576,8 @@ export interface Candidate {
   target: WorldConn;
   /** indexes into item.conns that can mate here */
   conns: number[];
+  /** set when the target is a hole pattern met in part (its open holes only) */
+  sig?: string;
 }
 
 /** Free connectors of the build the item could attach to. */
@@ -498,18 +586,22 @@ export function candidates(
   used: Set<string>,
   item: PendingItem,
   types: Record<string, ConnectorType>,
+  /** findMates().taken: a hole pattern met in part still offers its open holes */
+  taken?: Map<string, Set<number>>,
 ): Candidate[] {
   const out: Candidate[] = [];
   for (const p of placed) {
-    for (const t of worldConnectors(p)) {
-      if (used.has(connKey(t.owner, t.def.id))) continue;
+    for (const d of p.connectors) {
+      const o = openDef(d, connKey(p.uid, d.id), used, taken);
+      if (!o) continue;
+      const t = toWorld(o.def, p.matrix, p.uid, p.partId);
       const fits: number[] = [];
       item.conns.forEach((c, i) => {
         if (!canMate(t.def, c.def)) return;
-        if (t.def.gender === "neutral" && mateOptions(t, c.def, types, `${p.partId}:${t.def.id}|${c.key}`).length === 0) return;
+        if (t.def.gender === "neutral" && mateOptions(t, c.def, types, `${p.partId}:${t.def.id}${o.sig}|${c.key}`).length === 0) return;
         fits.push(i);
       });
-      if (fits.length) out.push({ target: t, conns: fits });
+      if (fits.length) out.push({ target: t, conns: fits, sig: o.sig });
     }
   }
   // a pin socket and the socket facing it share one spot: keep one marker there
@@ -524,7 +616,7 @@ export function candidates(
 
 export function optionsFor(c: Candidate, which: number, item: PendingItem, types: Record<string, ConnectorType>): THREE.Matrix4[] {
   const ic = item.conns[c.conns[which % c.conns.length]];
-  return mateOptions(c.target, ic.def, types, `${c.target.partId}:${c.target.def.id}|${ic.key}`);
+  return mateOptions(c.target, ic.def, types, `${c.target.partId}:${c.target.def.id}${c.sig ?? ""}|${ic.key}`, item.parts[ic.part]?.partId);
 }
 
 // ---- hole patterns that line up across a turning joint ----
@@ -579,9 +671,20 @@ export function placeOptions(cur: Placed[], item: PendingItem, cand: Candidate, 
   const n = Math.max(t.def.steps, ic.def.steps, 1);
   const step = free ? 0 : (2 * Math.PI) / n;
 
-  const { used } = findMates(cur, types);
-  const buildPats = cur.flatMap((p) => worldConnectors(p)).filter((w) => w.points && w.def.gender === "neutral" && !used.has(connKey(w.owner, w.def.id)) && Math.abs(w.axis.dot(axis)) > 0.985);
-  const itemPats = item.conns.filter((c) => c.def.points && c.def.gender === "neutral").map((c) => toWorld(c.def, F0)).filter((w) => Math.abs(w.axis.dot(axis)) > 0.985);
+  const { used, taken } = findMates(cur, types);
+  const buildPats = cur
+    .flatMap((p) =>
+      p.connectors.flatMap((d) => {
+        if (d.gender !== "neutral" || !d.points) return [];
+        const o = openDef(d, connKey(p.uid, d.id), used, taken);
+        return o ? [toWorld(o.def, p.matrix, p.uid, p.partId)] : [];
+      }),
+    )
+    .filter((w) => Math.abs(w.axis.dot(axis)) > 0.985);
+  const itemPats = item.conns
+    .filter((c) => c.def.points && c.def.gender === "neutral")
+    .map((c) => toWorld(c.def, F0, 0, item.parts[c.part]?.partId ?? ""))
+    .filter((w) => Math.abs(w.axis.dot(axis)) > 0.985);
   // a frame square to the axis, for angles about it
   const u = new THREE.Vector3().setFromMatrixColumn(basis(new THREE.Vector3(1, 0, 0), axis), 0);
   const v = new THREE.Vector3().crossVectors(axis, u);
@@ -600,7 +703,9 @@ export function placeOptions(cur: Placed[], item: PendingItem, cand: Candidate, 
       if (I.def.type !== B.def.type || I.axis.dot(B.axis) > OPPOSED) continue;
       const pi = I.points!.map(polar), pb = B.points!.map(polar);
       const hi = pi.reduce((s, p) => s + p.h, 0) / pi.length, hb = pb.reduce((s, p) => s + p.h, 0) / pb.length;
-      const gap = hb - hi;
+      // the faces end at their official spacing (0 for most; 0.5 mm cover to fan cage)
+      const want = faceGap(I.partId, I.def.id, B.partId, B.def.id) * Math.sign(B.axis.dot(axis));
+      const gap = hb + want - hi;
       if (Math.abs(gap) > GAP_TOL) continue;
       facing = true;
       // slide no further than the joint allows, and close enough for the holes to meet
@@ -732,6 +837,10 @@ export interface Fit {
   align?: PlaceOptions["align"];
   /** how many turns R steps through */
   turns?: number;
+  /** collisions at this placement (null: not known yet); set when bestFit was given a test */
+  clash?: number | null;
+  /** item connectors (indexes into the candidate's conns) with a placement free of collisions */
+  clean?: number[];
 }
 
 /** The parts the item becomes at `frame`: uids and groups stand in for the real ones
@@ -750,30 +859,226 @@ export function itemAt(item: PendingItem, frame: THREE.Matrix4, uids?: number[],
   }));
 }
 
-/** The fit a click on this candidate gives: of up to `limit` (12) options, the one that
- *  joins the most connectors between the incoming item and the build. */
+/** Collisions the item would make at a placement (its parts, as itemAt gives them); null when
+ *  that cannot be told yet (geometry still loading). `first`: stop at the first one found. */
+export type Clash = (made: Placed[], first?: boolean) => number | null;
+
+/** How many spots the builder vets against the geometry: spots times item parts, at most. */
+export const VET_LIMIT = 4000;
+export const vets = (spots: number, parts: number) => spots * Math.max(1, parts) <= VET_LIMIT;
+
+/** The fit a click on this candidate gives: the option that joins the most connectors between
+ *  the incoming item and the build (lined-up holes first). Given `clash`, a placement that runs
+ *  into the build is never chosen while one that does not exists, and `clean` lists the item
+ *  connectors (indexes into cand.conns) that have a placement free of collisions. */
 export function bestFit(
   cur: Placed[],
   item: PendingItem,
   cand: Candidate,
   types: Record<string, ConnectorType>,
   limit = 12,
+  clash?: Clash,
 ): Fit | null {
-  let best: Fit | null = null;
+  const all: Fit[] = [];
   let tried = 0;
-  for (let which = 0; which < cand.conns.length && tried < limit; which++) {
+  // without a collision test: the first `limit` options, as before; with one, every connector
+  // gets its turns looked at (a few dozen at most), since the best may sit past the first dozen
+  const cap = clash ? Math.max(limit, 48) : limit;
+  for (let which = 0; which < cand.conns.length && tried < cap; which++) {
     const po = placeOptions(cur, item, cand, which, types);
     const opts = po.frames;
-    for (let rot = 0; rot < opts.length && tried < limit; rot++, tried++) {
+    for (let rot = 0; rot < opts.length && tried < cap; rot++, tried++) {
       const made = itemAt(item, opts[rot]);
       const mine = new Set(made.map((m) => m.uid));
       const next = settleSpin([...cur, ...made], mine);
       const inc = next.filter((m) => mine.has(m.uid));
       // lined-up holes win over any plain turn
       const score = crossMates(next.filter((m) => !mine.has(m.uid)), inc, types) + (po.align === "aligned" ? 1000 : 0);
-      if (!best || score > best.score) best = { which, rot, frame: opts[rot], score, matrices: inc.map((m) => m.matrix), align: po.align, turns: opts.length };
+      all.push({ which, rot, frame: opts[rot], score, matrices: inc.map((m) => m.matrix), align: po.align, turns: opts.length });
     }
   }
-  if (best && best.score >= 1000) best.score -= 1000;
-  return best;
+  if (!all.length) return null;
+  // highest score first; ties keep the order they were offered in
+  const order = all.map((f, i) => ({ f, i })).sort((x, y) => y.f.score - x.f.score || x.i - y.i).map((x) => x.f);
+  let best: Fit = order[0];
+  if (clash) {
+    const madeAt = (f: Fit) => itemAt(item, f.frame).map((m, k) => ({ ...m, matrix: f.matrices[k] }));
+    const clean = new Set<number>();
+    let pick: Fit | null = null;
+    let least: Fit | null = null;
+    const looked = new Map<number, number>();
+    for (const f of order) {
+      if (clean.has(f.which) && pick) continue;
+      const n = looked.get(f.which) ?? 0;
+      if (n >= 6) continue;
+      looked.set(f.which, n + 1);
+      const c = clash(madeAt(f), true);
+      f.clash = c;
+      if (c === null || c === 0) {
+        clean.add(f.which);
+        if (!pick) pick = f;
+      } else if (!least || c < (least.clash ?? Infinity)) least = f;
+    }
+    best = pick ?? least ?? order[0];
+    best.clean = [...clean].sort((x, y) => x - y);
+  }
+  const out = { ...best };
+  if (out.score >= 1000) out.score -= 1000;
+  return out;
+}
+
+// ---- a drive shaft between two sockets a joint brought face to face ----
+/** Connectors of a shaft stretched to `length` inside its template's plain profile run, in the
+ *  frame the stretched mesh is drawn in (it sits on z = 0). `lo`/`hi`: the official part's z extent.
+ *  The mesh side of the same stretch is stretchShaft (lib/shaft); geometry.stretchConnectors uses this. */
+export function stretchShaftDefs(defs: ConnectorDef[], t: ShaftTemplate, optionId: string, length: number, lo: number, hi: number): ConnectorDef[] {
+  const opt = t.options.find((o) => o.id === optionId) ?? t.options[0];
+  const per = (length - (hi - lo)) / opt.bands.length;
+  const cuts = opt.bands.map(([a, b]) => (a + b) / 2);
+  const mapZ = (z: number) => z + cuts.filter((x) => z > x).length * per - lo;
+  return defs.map((d) => ({
+    ...d,
+    pos: [d.pos[0], d.pos[1], mapZ(d.pos[2])],
+    length: d.type === "shaft5" && d.length ? Math.round((d.length + length - (hi - lo)) * 100) / 100 : d.length,
+  }));
+}
+
+export interface ShaftPart {
+  file: string;
+  bbox: number[][];
+  connectors: ConnectorDef[];
+}
+
+export interface ShaftSuggestion {
+  partId: string;
+  file: string;
+  connectors: ConnectorDef[];
+  custom?: CustomShaft;
+  /** part frame -> build frame */
+  matrix: THREE.Matrix4;
+  length: number;
+  /** the sockets it joins, as "uid:connector" */
+  ends: [string, string];
+}
+
+/**
+ * After a joint: two open 5:1 shaft sockets, one on each side, on one axis and facing each other
+ * (a fan prop's hub over a stage's sun gear). The shaft that fills them: an official shaft when one
+ * is exactly the right length, else a custom length of the design whose ends fit the sockets
+ * (a snap tip in a socket floor, a flange at an open end). Lockable designs (the lock grips a crank
+ * shaft) are only chosen when a crank shaft socket is one of the two. Null when there is no such pair.
+ */
+export function suggestShaft(
+  placed: Placed[],
+  mine: Set<number>,
+  types: Record<string, ConnectorType>,
+  shaftPart: (id: string) => ShaftPart | undefined,
+): ShaftSuggestion | null {
+  const { used } = findMates(placed, types);
+  const open = placed.flatMap((p) => worldConnectors(p)).filter((w) => w.def.type === "shaft5" && w.def.gender === "female" && !used.has(connKey(w.owner, w.def.id)));
+  const byUid = new Map(placed.map((p) => [p.uid, p]));
+  const spins = (uid: number) => !!byUid.get(uid)?.spin;
+  const play = types.shaft5?.tipPlay ?? 0;
+  let best: { s: ShaftSuggestion; rank: number[] } | null = null;
+  for (const a of open) {
+    for (const b of open) {
+      if (a.owner === b.owner || mine.has(a.owner) === mine.has(b.owner)) continue;
+      if (a.axis.dot(b.axis) > OPPOSED) continue;
+      const v = b.pos.clone().sub(a.pos);
+      const along = v.dot(a.axis);
+      if (along < 0.5 || v.addScaledVector(a.axis, -along).length() > 0.6) continue;
+      // anchor on the side that cannot turn; the turning side (a fan prop) settles onto the shaft
+      if (spins(a.owner) && !spins(b.owner)) continue;
+      const crank = [a, b].some((w) => familyOf(w.partId) === "CS");
+      for (const t of SHAFT_TEMPLATES) {
+        const base = shaftPart(t.baseId);
+        if (!base) continue;
+        const ends = base.connectors.filter((d) => d.type === "shaft5" && d.gender === "male");
+        for (const eA of ends) {
+          for (const eB of ends) {
+            if (eA === eB || !canMate(a.def, eA) || !canMate(b.def, eB)) continue;
+            const lo = base.bbox[0][2], hi = base.bbox[1][2];
+            const at = (defs: ConnectorDef[]) => {
+              const dA = defs.find((d) => d.id === eA.id)!, dB = defs.find((d) => d.id === eB.id)!;
+              const m = mateOptions(a, dA, types, `shaft:${t.baseId}`)[0];
+              if (!m) return null;
+              const wB = toWorld(dB, m);
+              const seat = b.pos.clone().addScaledVector(b.axis, dB.stop === "tip" ? play : 0);
+              return { m, short: seat.clone().sub(wB.pos).dot(a.axis), wB, seat };
+            };
+            const first = at(base.connectors);
+            if (!first) continue;
+            let length = Math.round((t.length + first.short) * 10) / 10;
+            let defs = base.connectors;
+            let custom: CustomShaft | undefined;
+            let m = first.m;
+            // the official shaft when both ends sit as they do in the official modules (a snap tip
+            // up to 0.5 mm off its seat there); a shaft with tips at both ends is centred between them
+            const tips = eA.stop === "tip" && eB.stop === "tip";
+            const tol = eB.stop === "tip" ? (tips ? 1.0 : 0.5) : 0.3;
+            if (Math.abs(first.short) <= tol) {
+              if (tips) m = new THREE.Matrix4().makeTranslation(a.axis.x * first.short / 2, a.axis.y * first.short / 2, a.axis.z * first.short / 2).multiply(m);
+            } else {
+              const [min] = lengthLimits(t, t.options[0]);
+              if (length < min || length > MAX_LENGTH) continue;
+              custom = { kind: t.kind, baseId: t.baseId, optionId: t.options[0].id, length };
+              defs = stretchShaftDefs(base.connectors, t, custom.optionId, length, lo, hi);
+              const again = at(defs);
+              if (!again || Math.abs(again.short) > 0.35) continue;
+              m = again.m;
+            }
+            if (!custom) length = t.length;
+            const s: ShaftSuggestion = { partId: t.baseId, file: base.file, connectors: defs, custom, matrix: m, length, ends: [connKey(a.owner, a.def.id), connKey(b.owner, b.def.id)] };
+            const lockable = t.kind.startsWith("lockable");
+            // official before custom; lockable only for a crank shaft; then the smaller change
+            const rank = [custom ? 1 : 0, lockable === crank ? 0 : 1, Math.abs(length - t.length)];
+            if (!best || compareRank(rank, best.rank) < 0) best = { s, rank };
+          }
+        }
+      }
+    }
+  }
+  return best?.s ?? null;
+}
+
+function compareRank(x: number[], y: number[]): number {
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+/** The spots offered for `item` on the build, as the builder offers them: a spot where every
+ *  placement runs into the build is dropped while another fits cleanly (as many spots as VET_LIMIT
+ *  allows are vetted). Also says whether ANY placement on any spot is free of collisions (every turn of every
+ *  connector, up to `cap` per spot), and whether every offered spot's default placement is. */
+export function interfaceReport(cur: Placed[], item: PendingItem, types: Record<string, ConnectorType>, clash: Clash, cap = 64) {
+  const fm = findMates(cur, types);
+  const cands = candidates(cur, fm.used, item, types, fm.taken);
+  const fits = vets(cands.length, item.parts.length) ? cands.map((c) => bestFit(cur, item, c, types, 12, clash)) : cands.map(() => null);
+  const keep = fits.map((f, i) => (f && (f.clash === 0 || f.clash === null) ? i : -1)).filter((i) => i >= 0);
+  const offered = keep.length && keep.length < cands.length ? keep : cands.map((_, i) => i);
+  let cleanExists = false;
+  for (const c of cands) {
+    let n = 0;
+    for (let w = 0; w < c.conns.length && !cleanExists && n < cap; w++) {
+      for (const f of placeOptions(cur, item, c, w, types).frames) {
+        if (n++ >= cap) break;
+        const made = itemAt(item, f);
+        const mine = new Set(made.map((m) => m.uid));
+        if (clash(settleSpin([...cur, ...made], mine).filter((m) => mine.has(m.uid)), true) === 0) {
+          cleanExists = true;
+          break;
+        }
+      }
+    }
+    if (cleanExists) break;
+  }
+  const defaults = offered.map((i) => fits[i]?.clash ?? null);
+  return {
+    spots: cands.length,
+    offered: offered.length,
+    cleanExists,
+    defaultClean: offered.length > 0 && defaults.every((c) => c === 0),
+    anyDefaultClean: defaults.some((c) => c === 0),
+    defaults,
+  };
 }

@@ -21,6 +21,8 @@ export interface TestHookContext {
   /** missing pins on the joint just made, and in the whole build */
   jointPins: number;
   pinsNeeded: number;
+  /** the drive shaft the joint just made could take */
+  jointShaft: { partId: string; length: number; custom: boolean } | null;
   tree: BuildTree;
   open: Set<string>;
   hoverMarker: number | null;
@@ -46,6 +48,8 @@ export interface TestHookContext {
   cloud: () => unknown;
   /** running the build (design 2.8) */
   run: RunHook;
+  /** library entry `item` offered on library entry `target` placed alone (lib/build3d interfaceReport) */
+  interfaceSweep: (target: string, item: string) => Promise<unknown>;
   runState: { active: boolean; playing: boolean; ok: boolean; error: string | null; rpm: number; reversed: boolean };
 }
 
@@ -94,6 +98,8 @@ export function makeTestHook(c: TestHookContext) {
       adjust: c.adjust ? { which: c.adjust.which, rot: c.adjust.rot, uids: c.adjust.uids, ...(c.adjustInfo ?? {}) } : null,
       jointPins: c.jointPins,
       pinsNeeded: c.pinsNeeded,
+      jointShaft: c.jointShaft,
+      vetted: c.pending ? !!c.pending.vetted : null,
       hoverMarker: c.hoverMarker,
       preview: c.previewRef.current,
       hover: c.hover,
@@ -121,7 +127,7 @@ export function makeTestHook(c: TestHookContext) {
       Object.fromEntries(
         [...(sc()?.meshes ?? new Map<number, THREE.Mesh>()).entries()].map(([u, m]) => {
           const mat = m.material as THREE.MeshStandardMaterial;
-          return [u, { visible: m.visible, opacity: mat.opacity, emissive: mat.emissive.getHexString(), glow: mat.emissiveIntensity }];
+          return [u, { visible: m.visible, opacity: mat.opacity, emissive: mat.emissive.getHexString(), glow: mat.emissiveIntensity, color: mat.color.getHexString(), partColor: String(m.userData.color ?? "") }];
         }),
       ),
     /** the ghost of what a click would place */
@@ -137,6 +143,7 @@ export function makeTestHook(c: TestHookContext) {
     isolate: c.isolate,
     cloud: c.cloud,
     run: c.run,
+    interfaceSweep: c.interfaceSweep,
     expandAll: c.expandAll,
     collapseAll: c.collapseAll,
     group: c.group,
